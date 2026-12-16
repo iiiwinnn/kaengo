@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
+import { extractGoogleMapsInfo } from "@/lib/geo";
 
 export async function POST(
   _req: NextRequest,
@@ -81,18 +82,23 @@ export async function POST(
                 details.hotelName || app.orgName
               )}`;
 
+        const gmapsInfo = await extractGoogleMapsInfo(mapsUrl);
+        const resolvedImageUrl = details.imageUrl?.startsWith("http")
+          ? details.imageUrl
+          : gmapsInfo.photoUrl || "/images/hotels/hotel-a.jpg";
+
         await prisma.hotel.create({
           data: {
             name: details.hotelName || app.orgName,
             partnerApplicationId: app.id,
             isVerifiedPartner: true,
             accommodationType: "โรงแรม",
-            lat: 16.433,
-            lng: 102.831,
+            lat: gmapsInfo.lat ?? 16.433,
+            lng: gmapsInfo.lng ?? 102.831,
             districtId: mueang.id,
             address: details.hotelAddress || app.address || "จังหวัดขอนแก่น",
             googleMapsUrl: mapsUrl,
-            imageUrl: details.imageUrl?.startsWith("http") ? details.imageUrl : "/images/hotels/hotel-a.jpg",
+            imageUrl: resolvedImageUrl,
             pricePerNight: minP || 1200,
             priceRangeText,
             totalRooms: Number(details.roomCount || 40),
