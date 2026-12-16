@@ -56,7 +56,7 @@ export default function LoginPage() {
       <div className="max-w-4xl mx-auto px-4 py-12 grid md:grid-cols-2 gap-8 items-start">
         <div className="bg-white rounded-3xl shadow-sm border border-slate-100 p-8">
           <div className="flex items-center gap-3 mb-6">
-            <img src="/images/kaengo-logo.png" alt="KAEN GO" className="h-10 w-auto object-contain" />
+            <img src="/images/kaengo-logo.png" alt="KAEN GO" className="h-14 w-auto object-contain" />
             <div>
               <h1 className="text-xl font-bold text-slate-900">เข้าสู่ระบบ</h1>
               <p className="text-xs text-slate-500">สำหรับผู้ประกอบการ พาร์ทเนอร์ และเจ้าหน้าที่</p>
