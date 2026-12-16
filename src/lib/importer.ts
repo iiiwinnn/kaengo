@@ -19,18 +19,18 @@ export interface ExtractedEventMetadata {
 }
 
 const CATEGORY_FALLBACK_IMAGES: Record<string, string> = {
-  "ดาราศาสตร์": "/images/events/observatory.svg",
-  "วัฒนธรรม": "/images/events/monks.svg",
-  "เทศกาล": "/images/events/silk-fest.svg",
-  "กีฬา": "/images/events/marathon.svg",
-  "งานวิ่ง": "/images/events/marathon.svg",
-  "คอนเสิร์ต": "/images/events/concert.svg",
-  "งานแสดงสินค้า": "/images/events/expo.svg",
-  "งานสัมมนา": "/images/events/seminar.svg",
+  "ดาราศาสตร์": "/images/events/observatory.jpg",
+  "วัฒนธรรม": "/images/events/monks.jpg",
+  "เทศกาล": "/images/events/silk-fest.webp",
+  "กีฬา": "/images/events/marathon.jpg",
+  "งานวิ่ง": "/images/events/marathon.jpg",
+  "คอนเสิร์ต": "/images/events/concert.jpg",
+  "งานแสดงสินค้า": "/images/events/expo.jpg",
+  "งานสัมมนา": "/images/events/seminar.jpg",
 };
 
 export function getFallbackPoster(category: string): string {
-  return CATEGORY_FALLBACK_IMAGES[category] || "/images/events/observatory.svg";
+  return CATEGORY_FALLBACK_IMAGES[category] || "/images/events/observatory.jpg";
 }
 
 export async function cacheRemoteImageLocally(
