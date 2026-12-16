@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/auth";
 
@@ -39,6 +40,9 @@ export async function PUT(req: NextRequest) {
       description: body.description,
     },
   });
+  revalidatePath("/");
+  revalidatePath("/calendar");
+  revalidatePath(`/events/${updated.slug}`);
   return NextResponse.json({ event: updated });
 }
 
@@ -53,5 +57,7 @@ export async function DELETE(req: NextRequest) {
   const id = req.nextUrl.searchParams.get("id");
   if (!id) return NextResponse.json({ error: "Missing id" }, { status: 400 });
   await prisma.event.delete({ where: { id } });
+  revalidatePath("/");
+  revalidatePath("/calendar");
   return NextResponse.json({ ok: true });
 }

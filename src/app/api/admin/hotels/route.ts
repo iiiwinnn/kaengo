@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/auth";
 
@@ -37,5 +38,6 @@ export async function PUT(req: NextRequest) {
       availabilityUpdatedAt: new Date(),
     },
   });
+  revalidatePath("/events/[id]", "page");
   return NextResponse.json({ hotel: updated });
 }

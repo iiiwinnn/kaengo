@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/auth";
 import { scrapeEventMetadataFromUrl, cacheRemoteImageLocally, getFallbackPoster } from "@/lib/importer";
@@ -119,6 +120,8 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    revalidatePath("/");
+    revalidatePath("/calendar");
     return NextResponse.json(results);
   } catch (err) {
     console.error("Import error:", err);

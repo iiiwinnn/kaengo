@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { evaluateDuplicate } from "@/lib/dedup";
@@ -90,6 +91,8 @@ export async function POST(req: NextRequest) {
       },
     });
 
+    revalidatePath("/");
+    revalidatePath("/calendar");
     return NextResponse.json({ queuedAsDuplicate: false, event: created });
   } catch (err) {
     console.error("Create event error:", err);
