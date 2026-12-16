@@ -24,6 +24,7 @@ interface HotelItem {
   availableRooms: number | null;
   promoText: string | null;
   googleMapsUrl: string;
+  imageUrl: string;
   phone: string | null;
 }
 
@@ -430,6 +431,42 @@ export default function BusinessDashboardPage() {
                       }}
                       className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs"
                     />
+                  </div>
+                  <div>
+                    <label className="text-[11px] text-slate-500">รูปภาพจริงของโรงแรม (URL หรืออัปโหลดไฟล์)</label>
+                    <div className="flex gap-2">
+                      <input
+                        value={h.imageUrl}
+                        onChange={(e) => {
+                          const next = [...hotels];
+                          next[idx].imageUrl = e.target.value;
+                          setHotels(next);
+                        }}
+                        placeholder="https://..."
+                        className="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs"
+                      />
+                      <label className="bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold px-3 py-1.5 rounded-lg cursor-pointer shrink-0">
+                        อัปโหลดรูป
+                        <input
+                          type="file"
+                          className="hidden"
+                          accept="image/*"
+                          onChange={async (e) => {
+                            const f = e.target.files?.[0];
+                            if (!f) return;
+                            const fd = new FormData();
+                            fd.append("file", f);
+                            const res = await fetch("/api/upload", { method: "POST", body: fd });
+                            const d = await res.json();
+                            if (res.ok && d.fileUrl) {
+                              const next = [...hotels];
+                              next[idx].imageUrl = d.fileUrl;
+                              setHotels(next);
+                            }
+                          }}
+                        />
+                      </label>
+                    </div>
                   </div>
                   <button
                     type="button"

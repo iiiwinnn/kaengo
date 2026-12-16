@@ -36,6 +36,7 @@ export async function PUT(req: NextRequest) {
       availableRooms: body.availableRooms !== undefined ? Number(body.availableRooms) : undefined,
       promoText: body.promoText || null,
       googleMapsUrl: body.googleMapsUrl,
+      imageUrl: body.imageUrl || undefined,
       phone: body.phone || null,
       availabilityUpdatedAt: new Date(),
     },

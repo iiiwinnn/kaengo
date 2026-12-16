@@ -67,6 +67,7 @@ export const ORG_TYPE_CONFIGS: Record<OrgType, OrgTypeConfig> = {
       { key: "googleMapsUrl", label: "ลิงก์ Google Maps ของโรงแรม *", placeholder: "https://maps.google.com/...", fullWidth: true, type: "url", required: true },
       { key: "priceMin", label: "ราคาห้องพักต่ำสุด (บาท/คืน) *", placeholder: "เช่น 890", type: "number", required: true },
       { key: "priceMax", label: "ราคาห้องพักสูงสุด (บาท/คืน) *", placeholder: "เช่น 1800", type: "number", required: true },
+      { key: "imageUrl", label: "ลิงก์รูปภาพจริงของโรงแรม (ถ้ามี)", placeholder: "https://... (หรืออัปโหลดเพิ่มได้ใน Business Dashboard)", fullWidth: true, type: "url" },
     ],
     documents: [
       "ใบอนุญาตประกอบธุรกิจโรงแรม / หนังสือรับรองกิจการ",
