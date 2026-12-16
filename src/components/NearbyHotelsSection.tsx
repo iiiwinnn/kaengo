@@ -41,17 +41,12 @@ export function NearbyHotelsSection({
   eventLat,
   eventLng,
 }: NearbyHotelsSectionProps) {
-  const [radiusKm, setRadiusKm] = useState<number>(3);
-  const [onlyPartner, setOnlyPartner] = useState(false);
+  const [radiusKm, setRadiusKm] = useState<number>(5);
   const [favorites, setFavorites] = useState<Set<string>>(new Set());
 
   const filtered = useMemo(() => {
-    return hotels.filter((h) => {
-      if (h.distanceKm > radiusKm) return false;
-      if (onlyPartner && !h.isVerifiedPartner) return false;
-      return true;
-    });
-  }, [hotels, radiusKm, onlyPartner]);
+    return hotels.filter((h) => h.isVerifiedPartner && h.distanceKm <= radiusKm);
+  }, [hotels, radiusKm]);
 
   const googleMapsSearchNearVenue = `https://www.google.com/maps/search/hotels+near+${encodeURIComponent(
     eventVenue
@@ -102,50 +97,33 @@ export function NearbyHotelsSection({
           </a>
         </div>
 
-        {/* Distance Pills + Partner Checkbox */}
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-2">
-            {[1, 3, 5, 10].map((km) => (
-              <button
-                key={km}
-                type="button"
-                onClick={() => setRadiusKm(km)}
-                className={`px-4 py-1.5 rounded-full text-xs font-semibold border transition ${
-                  radiusKm === km
-                    ? "bg-slate-900 text-white border-slate-900"
-                    : "bg-white text-slate-700 border-slate-200 hover:border-slate-400"
-                }`}
-              >
-                {km} กม.
-              </button>
-            ))}
-          </div>
-
-          <span className="h-5 w-px bg-slate-300 hidden sm:inline-block" />
-
-          <label className="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={onlyPartner}
-              onChange={(e) => setOnlyPartner(e.target.checked)}
-              className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
-            />
-            โรงแรมพาร์ทเนอร์ (Verified Partner)
-          </label>
+        {/* Distance Pills */}
+        <div className="flex flex-wrap items-center gap-2">
+          {[1, 3, 5, 10].map((km) => (
+            <button
+              key={km}
+              type="button"
+              onClick={() => setRadiusKm(km)}
+              className={`px-4 py-1.5 rounded-full text-xs font-semibold border transition ${
+                radiusKm === km
+                  ? "bg-slate-900 text-white border-slate-900"
+                  : "bg-white text-slate-700 border-slate-200 hover:border-slate-400"
+              }`}
+            >
+              {km} กม.
+            </button>
+          ))}
         </div>
 
         {/* Hotel Cards Grid */}
         {filtered.length === 0 ? (
           <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center space-y-3">
             <p className="text-slate-600 text-sm">
-              ไม่พบที่พักในระยะ {radiusKm} กม. ตามเงื่อนไขที่เลือก
+              ไม่พบโรงแรม Verified Partner ในระยะ {radiusKm} กม.
             </p>
             <button
               type="button"
-              onClick={() => {
-                setRadiusKm(10);
-                setOnlyPartner(false);
-              }}
+              onClick={() => setRadiusKm(10)}
               className="text-sm font-semibold text-amber-600 hover:underline"
             >
               ขยายระยะทางเป็น 10 กม.

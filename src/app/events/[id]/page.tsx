@@ -57,8 +57,10 @@ export default async function EventDetailPage({
     notFound();
   }
 
-  // Fetch all hotels and filter/sort by real Haversine proximity to the event
-  const allHotels = await prisma.hotel.findMany();
+  // Fetch Verified Partner hotels and filter/sort by real Haversine proximity to the event
+  const allHotels = await prisma.hotel.findMany({
+    where: { isVerifiedPartner: true },
+  });
   const nearbyHotels = allHotels
     .map((h) => ({
       id: h.id,
