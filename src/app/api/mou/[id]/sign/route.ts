@@ -92,7 +92,7 @@ export async function POST(
             districtId: mueang.id,
             address: details.hotelAddress || app.address || "จังหวัดขอนแก่น",
             googleMapsUrl: mapsUrl,
-            imageUrl: "/images/hotels/hotel-a.svg",
+            imageUrl: "/images/hotels/hotel-a.jpg",
             pricePerNight: minP || 1200,
             priceRangeText,
             totalRooms: Number(details.roomCount || 40),
