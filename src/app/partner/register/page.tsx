@@ -46,9 +46,6 @@ export default function PartnerRegisterPage() {
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [privacyAccepted, setPrivacyAccepted] = useState(true);
-  const [otpSent, setOtpSent] = useState(false);
-  const [demoOtp, setDemoOtp] = useState("");
-  const [otpInput, setOtpInput] = useState("");
 
   // Step 1: Org Info + Dynamic Form
   const [sector, setSector] = useState<"PRIVATE" | "GOVERNMENT">("PRIVATE");
@@ -142,26 +139,9 @@ export default function PartnerRegisterPage() {
       setError(data.error || "สมัครบัญชีไม่สำเร็จ");
       return;
     }
-    setDemoOtp(data.demoOtp);
-    setOtpInput(data.demoOtp);
-    setOtpSent(true);
     setCoordName(fullName);
     setCoordEmail(email);
     setCoordPhone(phone);
-  };
-
-  const handleVerifyOtp = async () => {
-    setError("");
-    const res = await fetch("/api/auth/verify-otp", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ otp: otpInput }),
-    });
-    if (!res.ok) {
-      const d = await res.json();
-      setError(d.error || "OTP ไม่ถูกต้อง");
-      return;
-    }
     setLoggedIn(true);
     setStep(1);
   };
@@ -324,64 +304,42 @@ export default function PartnerRegisterPage() {
           </div>
         )}
 
-        {/* STEP 0: Account Registration + OTP */}
+        {/* STEP 0: Account Registration (No OTP) */}
         {step === 0 && (
           <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 space-y-6">
-            {!otpSent ? (
-              <form onSubmit={handleRegisterAccount} className="space-y-4">
-                <h2 className="text-lg font-bold text-slate-900">สร้างบัญชีพาร์ทเนอร์</h2>
-                <div className="grid sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">ชื่อ-นามสกุล *</label>
-                    <input required value={fullName} onChange={(e) => setFullName(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">อีเมล *</label>
-                    <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">เบอร์โทรศัพท์ *</label>
-                    <input required value={phone} onChange={(e) => setPhone(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">รหัสผ่าน *</label>
-                    <input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
-                  </div>
+            <form onSubmit={handleRegisterAccount} className="space-y-4">
+              <h2 className="text-lg font-bold text-slate-900">สร้างบัญชีพาร์ทเนอร์</h2>
+              <div className="grid sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">ชื่อ-นามสกุล *</label>
+                  <input required value={fullName} onChange={(e) => setFullName(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
                 </div>
-                <label className="flex items-center gap-2 text-xs text-slate-600">
-                  <input type="checkbox" checked={privacyAccepted} onChange={(e) => setPrivacyAccepted(e.target.checked)} required />
-                  รับทราบนโยบายความเป็นส่วนตัว (PDPA)
-                </label>
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-                  <Link href="/login" className="text-sm text-slate-600 hover:underline">
-                    มีบัญชีอยู่แล้ว? เข้าสู่ระบบ
-                  </Link>
-                  <button type="submit" className="bg-amber-400 hover:bg-amber-500 text-slate-900 font-bold px-6 py-2.5 rounded-xl text-sm">
-                    สร้างบัญชีและรับ OTP
-                  </button>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">อีเมล *</label>
+                  <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
                 </div>
-              </form>
-            ) : (
-              <div className="space-y-4">
-                <h2 className="text-lg font-bold text-slate-900">ยืนยันอีเมลผ่าน OTP</h2>
-                <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
-                  รหัส OTP สำหรับทดสอบระบบ: <strong className="text-base">{demoOtp}</strong>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">เบอร์โทรศัพท์ *</label>
+                  <input required value={phone} onChange={(e) => setPhone(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
                 </div>
-                <input
-                  value={otpInput}
-                  onChange={(e) => setOtpInput(e.target.value)}
-                  placeholder="กรอกรหัส OTP 6 หลัก"
-                  className="w-full sm:w-64 px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-mono"
-                />
-                <button
-                  type="button"
-                  onClick={handleVerifyOtp}
-                  className="bg-slate-900 text-white font-bold px-6 py-2.5 rounded-xl text-sm"
-                >
-                  ยืนยัน OTP และกรอกข้อมูลองค์กร
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">รหัสผ่าน *</label>
+                  <input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
+                </div>
+              </div>
+              <label className="flex items-center gap-2 text-xs text-slate-600">
+                <input type="checkbox" checked={privacyAccepted} onChange={(e) => setPrivacyAccepted(e.target.checked)} required />
+                รับทราบนโยบายความเป็นส่วนตัว (PDPA)
+              </label>
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+                <Link href="/login" className="text-sm text-slate-600 hover:underline">
+                  มีบัญชีอยู่แล้ว? เข้าสู่ระบบ
+                </Link>
+                <button type="submit" className="bg-amber-400 hover:bg-amber-500 text-slate-900 font-bold px-6 py-2.5 rounded-xl text-sm">
+                  สร้างบัญชีและกรอกข้อมูลองค์กร
                 </button>
               </div>
-            )}
+            </form>
           </div>
         )}
 

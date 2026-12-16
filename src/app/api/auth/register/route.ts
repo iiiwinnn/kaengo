@@ -20,15 +20,14 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "ไม่พบข้อมูลสิทธิ์เริ่มต้น" }, { status: 500 });
     }
 
-    const otpCode = String(Math.floor(100000 + Math.random() * 900000));
     const user = await prisma.user.create({
       data: {
         fullName: fullName.trim(),
         email: normalizedEmail,
         phone: phone?.trim() || null,
         passwordHash: await hashPassword(password),
-        emailVerified: false,
-        otpCode,
+        emailVerified: true,
+        otpCode: null,
         roleId: memberRole.id,
       },
     });
@@ -37,7 +36,6 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       user: { id: user.id, fullName: user.fullName, email: user.email },
-      demoOtp: otpCode, // Returned for smooth demo verification
     });
   } catch (err) {
     console.error("Register error:", err);
