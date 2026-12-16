@@ -42,10 +42,22 @@ export default async function EventDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  const decodedId = (() => {
+    try {
+      return decodeURIComponent(id);
+    } catch {
+      return id;
+    }
+  })();
 
   const event = await prisma.event.findFirst({
     where: {
-      OR: [{ slug: id }, { id }],
+      OR: [
+        { slug: decodedId },
+        { slug: id },
+        { id: decodedId },
+        { id },
+      ],
     },
     include: {
       district: true,
