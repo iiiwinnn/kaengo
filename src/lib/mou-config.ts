@@ -73,7 +73,7 @@ export const ORG_TYPE_CONFIGS: Record<OrgType, OrgTypeConfig> = {
     ],
     mouTermsTitle: "ข้อตกลงความร่วมมือสำหรับโรงแรม (Partner Hotel MOU)",
     mouTermsText:
-      "โรงแรมตกลงเปิดเผยข้อมูลชื่อ ที่อยู่ ลิงก์ Google Maps และช่วงราคาห้องพักอย่างโปร่งใส เพื่อรับสิทธิ์แสดงป้าย ✓ Verified Partner Hotel ในหน้ารายละเอียดกิจกรรมใกล้เคียง",
+      "โรงแรมตกลงเปิดเผยข้อมูลชื่อ ที่อยู่ ลิงก์ Google Maps ช่วงราคาห้องพัก และส่งรายงานจำนวนผู้เข้าพักในแต่ละเดือนของปีในระบบหลังผ่าน MOU เพื่อรับสิทธิ์แสดงป้าย ✓ Verified Partner Hotel ในหน้ารายละเอียดกิจกรรมใกล้เคียง",
   },
   VENUE: {
     value: "VENUE",

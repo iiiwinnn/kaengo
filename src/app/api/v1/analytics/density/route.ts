@@ -23,9 +23,23 @@ export async function GET(req: NextRequest) {
   const checkDate = sp.get("date"); // optional YYYY-MM-DD conflict check
   const checkDistrict = sp.get("district");
 
-  const events = await prisma.event.findMany({
-    where: { status: "PUBLISHED" },
-    include: { district: true },
+  const [events, occupancyRows] = await Promise.all([
+    prisma.event.findMany({
+      where: { status: "PUBLISHED" },
+      include: { district: true },
+    }),
+    prisma.hotelMonthlyOccupancy.findMany({
+      where: { year: 2026 },
+    }),
+  ]);
+
+  const THAI_MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+  const monthlyGuestOverview = THAI_MONTHS.map((label, idx) => {
+    const m = idx + 1;
+    const totalGuests = occupancyRows
+      .filter((r) => r.month === m)
+      .reduce((sum, r) => sum + r.guestCount, 0);
+    return { month: m, label, totalGuests };
   });
 
   // Group by district
@@ -67,6 +81,7 @@ export async function GET(req: NextRequest) {
     totalEvents: events.length,
     byDistrict: Object.values(byDistrict),
     byCategory,
+    monthlyGuestOverview,
     ...(checkDate
       ? {
           conflictCheck: {

@@ -188,8 +188,21 @@ model Hotel {
   promoText             String?
   phone                 String?
   bookingUrl            String?
+  monthlyOccupancy      HotelMonthlyOccupancy[]
   createdAt             DateTime            @default(now())
   updatedAt             DateTime            @updatedAt
+}
+
+model HotelMonthlyOccupancy {
+  id         String   @id @default(cuid())
+  hotelId    String
+  hotel      Hotel    @relation(fields: [hotelId], references: [id], onDelete: Cascade)
+  year       Int
+  month      Int
+  guestCount Int      @default(0)
+  updatedAt  DateTime @updatedAt
+
+  @@unique([hotelId, year, month])
 }
 
 model ApiKey {

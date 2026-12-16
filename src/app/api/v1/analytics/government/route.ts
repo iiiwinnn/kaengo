@@ -19,11 +19,16 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  const [districts, events, hotels, applications] = await Promise.all([
+  const [districts, events, hotels, applications, occupancyRows] = await Promise.all([
     prisma.district.findMany({ include: { _count: { select: { events: true, hotels: true } } } }),
     prisma.event.findMany({ where: { status: "PUBLISHED" }, include: { district: true } }),
     prisma.hotel.findMany(),
     prisma.partnerApplication.findMany({ where: { status: "ACTIVE" } }),
+    prisma.hotelMonthlyOccupancy.findMany({
+      where: { year: 2026 },
+      include: { hotel: { select: { id: true, name: true } } },
+      orderBy: [{ hotelId: "asc" }, { month: "asc" }],
+    }),
   ]);
 
   const unservedDistricts = districts
@@ -67,5 +72,15 @@ export async function GET(req: NextRequest) {
       eventsCount: d._count.events,
       hotelsCount: d._count.hotels,
     })),
+    monthlyGuestByHotel: Object.values(
+      occupancyRows.reduce((acc, row) => {
+        if (!acc[row.hotelId]) {
+          acc[row.hotelId] = { hotelId: row.hotelId, hotelName: row.hotel.name, year: row.year, months: {} as Record<number, number>, totalGuests: 0 };
+        }
+        acc[row.hotelId].months[row.month] = row.guestCount;
+        acc[row.hotelId].totalGuests += row.guestCount;
+        return acc;
+      }, {} as Record<string, { hotelId: string; hotelName: string; year: number; months: Record<number, number>; totalGuests: number }>)
+    ),
   });
 }

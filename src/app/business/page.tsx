@@ -27,6 +27,11 @@ interface HotelItem {
   phone: string | null;
 }
 
+const THAI_MONTHS_12 = [
+  "ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.",
+  "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค.",
+];
+
 export default function BusinessDashboardPage() {
   const [user, setUser] = useState<{ fullName: string; role: { name: string; color: string }; permissions: string[] } | null>(null);
   const [keys, setKeys] = useState<ApiKeyItem[]>([]);
@@ -34,6 +39,10 @@ export default function BusinessDashboardPage() {
   const [newKeyName, setNewKeyName] = useState("");
   const [revealedKey, setRevealedKey] = useState("");
   const [hotels, setHotels] = useState<HotelItem[]>([]);
+  const [occYear, setOccYear] = useState<number>(2026);
+  const [occHotelId, setOccHotelId] = useState<string>("");
+  const [occMonths, setOccMonths] = useState<number[]>(Array(12).fill(0));
+  const [occSaving, setOccSaving] = useState(false);
 
   // Event submission form
   const [evTitle, setEvTitle] = useState("");
@@ -56,7 +65,13 @@ export default function BusinessDashboardPage() {
         });
       fetch("/api/business/hotel")
         .then((r) => (r.ok ? r.json() : { hotels: [] }))
-        .then((d) => setHotels(d.hotels || []));
+        .then((d) => {
+          const list = d.hotels || [];
+          setHotels(list);
+          if (list.length > 0) {
+            setOccHotelId(list[0].id);
+          }
+        });
     }
   };
 
@@ -120,6 +135,37 @@ export default function BusinessDashboardPage() {
       setEvTitle("");
       setEvVenue("");
       setEvDesc("");
+    }
+  };
+
+  useEffect(() => {
+    if (!occHotelId) return;
+    fetch(`/api/business/hotel/occupancy?hotelId=${encodeURIComponent(occHotelId)}&year=${occYear}`)
+      .then((r) => (r.ok ? r.json() : { rows: [] }))
+      .then((d) => {
+        const arr = Array(12).fill(0);
+        for (const row of d.rows || []) {
+          if (row.month >= 1 && row.month <= 12) arr[row.month - 1] = row.guestCount;
+        }
+        setOccMonths(arr);
+      });
+  }, [occHotelId, occYear]);
+
+  const saveOccupancy = async () => {
+    if (!occHotelId) return;
+    setOccSaving(true);
+    const res = await fetch("/api/business/hotel/occupancy", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        hotelId: occHotelId,
+        year: occYear,
+        months: occMonths.map((guestCount, idx) => ({ month: idx + 1, guestCount })),
+      }),
+    });
+    setOccSaving(false);
+    if (res.ok) {
+      alert("บันทึกสถิติผู้เข้าพักรายเดือนเรียบร้อยแล้ว!");
     }
   };
 
@@ -389,6 +435,79 @@ export default function BusinessDashboardPage() {
                   </button>
                 </div>
               ))}
+            </div>
+
+            {/* 12-Month Guest Count Form */}
+            <div className="pt-6 border-t border-slate-100 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-base font-bold text-slate-900">
+                    รายงานจำนวนผู้เข้าพักในแต่ละเดือนของปี (คน)
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    ข้อมูลรายโรงแรมเปิดเผยเฉพาะภาครัฐและผู้ดูแลระบบ · ภาคเอกชนเห็นเฉพาะภาพรวมจังหวัด
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  {hotels.length > 1 && (
+                    <select
+                      value={occHotelId}
+                      onChange={(e) => setOccHotelId(e.target.value)}
+                      className="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold"
+                    >
+                      {hotels.map((h) => (
+                        <option key={h.id} value={h.id}>
+                          {h.name}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                  <select
+                    value={occYear}
+                    onChange={(e) => setOccYear(Number(e.target.value))}
+                    className="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold"
+                  >
+                    <option value={2025}>ปี 2568 (2025)</option>
+                    <option value={2026}>ปี 2569 (2026)</option>
+                    <option value={2027}>ปี 2570 (2027)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-3">
+                {THAI_MONTHS_12.map((mLabel, mIdx) => (
+                  <div key={mLabel} className="bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                      {mLabel}
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={occMonths[mIdx]}
+                      onChange={(e) => {
+                        const next = [...occMonths];
+                        next[mIdx] = Math.max(0, Number(e.target.value) || 0);
+                        setOccMonths(next);
+                      }}
+                      className="w-full px-2 py-1 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-900"
+                    />
+                  </div>
+                ))}
+              </div>
+
+              <div className="flex items-center justify-between pt-2">
+                <p className="text-xs text-slate-600">
+                  รวมทั้งปี: <strong className="text-slate-900">{occMonths.reduce((a, b) => a + b, 0).toLocaleString()}</strong> คน
+                </p>
+                <button
+                  type="button"
+                  disabled={occSaving}
+                  onClick={saveOccupancy}
+                  className="bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-5 py-2.5 rounded-xl"
+                >
+                  {occSaving ? "กำลังบันทึก..." : "บันทึกข้อมูลผู้เข้าพักรายเดือน"}
+                </button>
+              </div>
             </div>
           </div>
         )}

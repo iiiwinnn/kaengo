@@ -23,6 +23,7 @@ interface DistrictStat {
 
 export default function PlannerPage() {
   const [districts, setDistricts] = useState<DistrictStat[]>([]);
+  const [monthlyGuests, setMonthlyGuests] = useState<Array<{ label: string; totalGuests: number }>>([]);
   const [checkDate, setCheckDate] = useState("2026-12-24");
   const [checkDistrict, setCheckDistrict] = useState("mueang-khon-kaen");
   const [apiKeyInput, setApiKeyInput] = useState("");
@@ -61,6 +62,9 @@ export default function PlannerPage() {
       return;
     }
     setConflictResult(data.conflictCheck);
+    if (data.monthlyGuestOverview) {
+      setMonthlyGuests(data.monthlyGuestOverview);
+    }
   };
 
   return (
@@ -207,6 +211,31 @@ export default function PlannerPage() {
             </div>
           </div>
         </div>
+
+        {/* Provincial Monthly Guest Overview (Unlocked with Partner API Key) */}
+        {monthlyGuests.length > 0 && (
+          <div className="bg-white rounded-3xl border border-slate-200 p-6 space-y-4">
+            <div>
+              <h2 className="text-lg font-bold text-slate-900">
+                ภาพรวมผู้เข้าพักรายเดือนทั้งจังหวัดขอนแก่น (ปี 2569)
+              </h2>
+              <p className="text-xs text-slate-500">
+                สถิติรวมระดับจังหวัดจากโรงแรมพาร์ทเนอร์ (ไม่เปิดเผยตัวเลขรายโรงแรมต่อภาคเอกชน)
+              </p>
+            </div>
+            <div className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={monthlyGuests}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+                  <XAxis dataKey="label" tick={{ fontSize: 11 }} />
+                  <YAxis tick={{ fontSize: 11 }} />
+                  <Tooltip />
+                  <Bar dataKey="totalGuests" name="ผู้เข้าพักรวม (คน)" fill="#10B981" radius={[6, 6, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
