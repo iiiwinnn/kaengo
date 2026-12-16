@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { Navbar } from "@/components/Navbar";
 import { HomeExplorer } from "@/components/HomeExplorer";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 export default async function HomePage() {
   const [events, districts] = await Promise.all([
