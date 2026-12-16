@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/auth";
-import { scrapeEventMetadataFromUrl, cacheRemoteImageLocally, getFallbackPoster } from "@/lib/importer";
+import { scrapeEventsFromUrl, cacheRemoteImageLocally, getFallbackPoster } from "@/lib/importer";
 import { evaluateDuplicate } from "@/lib/dedup";
 
 export async function POST(req: NextRequest) {
@@ -19,8 +19,8 @@ export async function POST(req: NextRequest) {
     const itemsToProcess = [];
 
     if (body.mode === "url" && body.url) {
-      const meta = await scrapeEventMetadataFromUrl(body.url);
-      itemsToProcess.push(meta);
+      const metas = await scrapeEventsFromUrl(body.url);
+      itemsToProcess.push(...metas);
     } else if (body.mode === "bulk" && Array.isArray(body.items)) {
       for (const item of body.items) {
         const posterUrl = item.posterUrl?.startsWith("http")
@@ -117,6 +117,15 @@ export async function POST(req: NextRequest) {
         });
         results.published += 1;
         results.items.push({ status: "PUBLISHED", title: created.title, id: created.id, posterUrl: created.posterUrl });
+        existingEvents.push({
+          id: created.id,
+          title: created.title,
+          startDate,
+          endDate,
+          venueName: item.venueName,
+          lat: district.lat,
+          lng: district.lng,
+        });
       }
     }
 
