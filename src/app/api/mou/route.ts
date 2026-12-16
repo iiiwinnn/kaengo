@@ -28,8 +28,23 @@ export async function POST(req: NextRequest) {
     const isSubmit = body.action === "submit";
     const status = isSubmit ? "PENDING_REVIEW" : "DRAFT";
 
-    const count = await prisma.partnerApplication.count();
-    const requestCode = body.requestCode || `MOU-${String(count + 1).padStart(3, "0")}`;
+    // Enforce 1 active/pending MOU per account
+    const existingApp = await prisma.partnerApplication.findFirst({
+      where: { userId: user.id },
+      orderBy: { updatedAt: "desc" },
+    });
+
+    if (
+      existingApp &&
+      ["PENDING_REVIEW", "APPROVED_FOR_SIGNING", "ACTIVE"].includes(existingApp.status)
+    ) {
+      return NextResponse.json(
+        {
+          error: `บัญชีนี้ได้ยื่นคำขอเข้าร่วม MOU ไปแล้ว (${existingApp.requestCode}) ไม่สามารถยื่นซ้ำได้`,
+        },
+        { status: 409 }
+      );
+    }
 
     const data = {
       userId: user.id,
@@ -55,16 +70,35 @@ export async function POST(req: NextRequest) {
       signatoryEmail: body.signatoryEmail || null,
       signatoryStatus: body.signatoryStatus || null,
       mouAccepted: Boolean(body.mouAccepted),
+      revisionReason: isSubmit ? null : existingApp?.revisionReason || null,
       submittedAt: isSubmit ? new Date() : null,
     };
 
     let app;
-    if (body.id) {
+    const targetId =
+      body.id ||
+      (existingApp && ["DRAFT", "REVISION_REQUIRED"].includes(existingApp.status)
+        ? existingApp.id
+        : null);
+
+    if (targetId) {
       app = await prisma.partnerApplication.update({
-        where: { id: body.id },
-        data,
+        where: { id: targetId },
+        data: {
+          ...data,
+          reviewLogs: {
+            create: {
+              actorName: user.fullName,
+              action: isSubmit ? "RESUBMITTED" : "UPDATED_DRAFT",
+              note: isSubmit ? "อัปเดตและส่งคำขอ MOU ให้เจ้าหน้าที่ตรวจสอบ" : "บันทึกร่างคำขอ MOU",
+            },
+          },
+        },
       });
     } else {
+      const count = await prisma.partnerApplication.count();
+      const requestCode = `MOU-${String(count + 1).padStart(3, "0")}`;
+
       app = await prisma.partnerApplication.create({
         data: {
           ...data,

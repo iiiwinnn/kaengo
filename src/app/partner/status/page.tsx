@@ -66,9 +66,11 @@ export default function PartnerStatusPage() {
       <div className="max-w-4xl mx-auto px-4 py-10 space-y-6">
         <div className="flex items-center justify-between">
           <h1 className="text-2xl font-bold text-slate-900">ติดตามสถานะคำขอ MOU</h1>
-          <Link href="/partner/register" className="text-sm font-semibold text-amber-700 hover:underline">
-            + ยื่นคำขอใหม่
-          </Link>
+          {apps.length === 0 && !loading && (
+            <Link href="/partner/register" className="text-sm font-semibold text-amber-700 hover:underline">
+              + สมัครเข้าร่วม MOU
+            </Link>
+          )}
         </div>
 
         {loading ? (

@@ -37,6 +37,8 @@ export default function PartnerRegisterPage() {
   const router = useRouter();
   const [loggedIn, setLoggedIn] = useState<boolean | null>(null);
   const [step, setStep] = useState<0 | 1 | 2 | 3>(0);
+  const [existingId, setExistingId] = useState<string | null>(null);
+  const [lockedApp, setLockedApp] = useState<{ requestCode: string; orgName: string; status: string } | null>(null);
 
   // Step 0: Account + OTP
   const [fullName, setFullName] = useState("");
@@ -84,7 +86,7 @@ export default function PartnerRegisterPage() {
   useEffect(() => {
     fetch("/api/auth/me")
       .then((r) => r.json())
-      .then((d) => {
+      .then(async (d) => {
         if (d.user) {
           setLoggedIn(true);
           setFullName(d.user.fullName || "");
@@ -93,6 +95,31 @@ export default function PartnerRegisterPage() {
           setCoordName(d.user.fullName || "");
           setCoordEmail(d.user.email || "");
           setCoordPhone(d.user.phone || "");
+
+          // Check if user already has an MOU application
+          const mouRes = await fetch("/api/mou");
+          if (mouRes.ok) {
+            const mouData = await mouRes.json();
+            const latest = mouData.applications?.[0];
+            if (latest) {
+              if (["PENDING_REVIEW", "APPROVED_FOR_SIGNING", "ACTIVE"].includes(latest.status)) {
+                setLockedApp({
+                  requestCode: latest.requestCode,
+                  orgName: latest.orgName,
+                  status: latest.status,
+                });
+                return;
+              }
+              if (["DRAFT", "REVISION_REQUIRED"].includes(latest.status)) {
+                setExistingId(latest.id);
+                setOrgName(latest.orgName || "");
+                setBrandName(latest.brandName || "");
+                setAddress(latest.address || "");
+                setSector(latest.sector || "PRIVATE");
+                setOrgType(latest.orgType || "ORGANIZER");
+              }
+            }
+          }
           setStep(1);
         } else {
           setLoggedIn(false);
@@ -162,6 +189,7 @@ export default function PartnerRegisterPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          id: existingId,
           action,
           sector,
           orgType,
@@ -232,6 +260,35 @@ export default function PartnerRegisterPage() {
           )}
         </div>
 
+        {/* If already submitted, prevent duplicate MOU submission */}
+        {lockedApp ? (
+          <div className="bg-white rounded-3xl border border-slate-200 p-8 text-center space-y-4">
+            <CheckCircle2 className="w-12 h-12 text-emerald-500 mx-auto" />
+            <h2 className="text-xl font-bold text-slate-900">
+              บัญชีนี้ได้ยื่นคำขอเข้าร่วม MOU แล้ว ({lockedApp.requestCode})
+            </h2>
+            <p className="text-sm text-slate-600">
+              องค์กร: <strong>{lockedApp.orgName}</strong> · 1 บัญชีสามารถยื่นขอ MOU ได้เพียง 1 ครั้ง
+            </p>
+            <div className="flex justify-center gap-3 pt-2">
+              <Link
+                href="/partner/status"
+                className="bg-slate-900 hover:bg-slate-800 text-white font-bold px-6 py-2.5 rounded-xl text-sm"
+              >
+                ดูสถานะคำขอ MOU
+              </Link>
+              {lockedApp.status === "ACTIVE" && (
+                <Link
+                  href="/business"
+                  className="bg-amber-400 hover:bg-amber-500 text-slate-900 font-bold px-6 py-2.5 rounded-xl text-sm"
+                >
+                  เข้าสู่ Business Dashboard
+                </Link>
+              )}
+            </div>
+          </div>
+        ) : (
+        <>
         {/* 3-Step Progress Bar (when logged in) */}
         {step >= 1 && (
           <div className="bg-white rounded-2xl border border-slate-200 p-4 grid grid-cols-3 gap-2">
@@ -667,6 +724,8 @@ export default function PartnerRegisterPage() {
               </div>
             </div>
           </div>
+        )}
+        </>
         )}
       </div>
     </div>
