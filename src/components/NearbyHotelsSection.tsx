@@ -20,6 +20,7 @@ export interface NearbyHotelItem {
   googleMapsUrl: string;
   imageUrl: string;
   pricePerNight: number | null;
+  priceRangeText: string | null;
   availableRooms: number | null;
   availabilityUpdatedAt: string | null;
   amenities: string[];
@@ -212,7 +213,14 @@ export function NearbyHotelsSection({
 
                   <div className="space-y-2.5 pt-2 border-t border-slate-100">
                     <div className="flex items-center justify-between gap-2">
-                      {hotel.pricePerNight ? (
+                      {hotel.priceRangeText ? (
+                        <div className="flex items-baseline gap-1">
+                          <span className="text-base font-bold text-slate-900">
+                            {hotel.priceRangeText}
+                          </span>
+                          <span className="text-xs text-slate-500">/ คืน</span>
+                        </div>
+                      ) : hotel.pricePerNight ? (
                         <div className="flex items-baseline gap-1">
                           <span className="text-lg font-bold text-slate-900">
                             ฿{hotel.pricePerNight.toLocaleString()}

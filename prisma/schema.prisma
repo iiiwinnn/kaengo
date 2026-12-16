@@ -180,6 +180,7 @@ model Hotel {
   googleMapsUrl         String
   imageUrl              String
   pricePerNight         Int?
+  priceRangeText        String?
   totalRooms            Int?
   availableRooms        Int?
   availabilityUpdatedAt DateTime?

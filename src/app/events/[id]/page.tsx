@@ -70,6 +70,7 @@ export default async function EventDetailPage({
       googleMapsUrl: h.googleMapsUrl,
       imageUrl: h.imageUrl,
       pricePerNight: h.pricePerNight,
+      priceRangeText: h.priceRangeText,
       availableRooms: h.availableRooms,
       availabilityUpdatedAt: h.availabilityUpdatedAt?.toISOString() || null,
       amenities: (() => {

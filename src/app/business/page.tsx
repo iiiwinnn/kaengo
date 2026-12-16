@@ -20,6 +20,7 @@ interface HotelItem {
   name: string;
   isVerifiedPartner: boolean;
   pricePerNight: number | null;
+  priceRangeText: string | null;
   availableRooms: number | null;
   promoText: string | null;
   googleMapsUrl: string;
@@ -314,9 +315,22 @@ export default function BusinessDashboardPage() {
                       </span>
                     )}
                   </div>
-                  <div className="grid grid-cols-3 gap-2">
+                  <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label className="text-[11px] text-slate-500">ราคา/คืน (บาท)</label>
+                      <label className="text-[11px] text-slate-500">ช่วงราคาห้องพัก (บาท/คืน)</label>
+                      <input
+                        value={h.priceRangeText ?? ""}
+                        onChange={(e) => {
+                          const next = [...hotels];
+                          next[idx].priceRangeText = e.target.value;
+                          setHotels(next);
+                        }}
+                        placeholder="เช่น ฿990 - ฿1,800"
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[11px] text-slate-500">ราคาเริ่มต้น (ตัวเลข)</label>
                       <input
                         type="number"
                         value={h.pricePerNight ?? ""}
@@ -325,32 +339,6 @@ export default function BusinessDashboardPage() {
                           next[idx].pricePerNight = Number(e.target.value);
                           setHotels(next);
                         }}
-                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-[11px] text-slate-500">ห้องว่าง</label>
-                      <input
-                        type="number"
-                        value={h.availableRooms ?? 0}
-                        onChange={(e) => {
-                          const next = [...hotels];
-                          next[idx].availableRooms = Number(e.target.value);
-                          setHotels(next);
-                        }}
-                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-[11px] text-slate-500">โปรโมชัน</label>
-                      <input
-                        value={h.promoText ?? ""}
-                        onChange={(e) => {
-                          const next = [...hotels];
-                          next[idx].promoText = e.target.value;
-                          setHotels(next);
-                        }}
-                        placeholder="เช่น ลด 10%"
                         className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs"
                       />
                     </div>

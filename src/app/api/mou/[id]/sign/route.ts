@@ -64,6 +64,23 @@ export async function POST(
       } catch {}
 
       if (mueang) {
+        const minP = details.priceMin ? Number(details.priceMin) : null;
+        const maxP = details.priceMax ? Number(details.priceMax) : null;
+        const priceRangeText =
+          minP && maxP
+            ? `฿${minP.toLocaleString()} - ฿${maxP.toLocaleString()}`
+            : minP
+            ? `เริ่มต้น ฿${minP.toLocaleString()}`
+            : null;
+        const mapsUrl =
+          details.googleMapsUrl?.startsWith("http")
+            ? details.googleMapsUrl
+            : details.bookingChannel?.startsWith("http")
+            ? details.bookingChannel
+            : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                details.hotelName || app.orgName
+              )}`;
+
         await prisma.hotel.create({
           data: {
             name: details.hotelName || app.orgName,
@@ -73,19 +90,15 @@ export async function POST(
             lat: 16.433,
             lng: 102.831,
             districtId: mueang.id,
-            address: app.address || "จังหวัดขอนแก่น",
-            googleMapsUrl:
-              details.bookingChannel?.startsWith("http")
-                ? details.bookingChannel
-                : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-                    details.hotelName || app.orgName
-                  )}`,
+            address: details.hotelAddress || app.address || "จังหวัดขอนแก่น",
+            googleMapsUrl: mapsUrl,
             imageUrl: "/images/hotels/hotel-a.svg",
-            pricePerNight: 1200,
+            pricePerNight: minP || 1200,
+            priceRangeText,
             totalRooms: Number(details.roomCount || 40),
             availableRooms: 15,
             availabilityUpdatedAt: new Date(),
-            promoText: "ลด 10% ผู้ร่วมงาน",
+            promoText: null,
             phone: app.coordPhone,
           },
         });

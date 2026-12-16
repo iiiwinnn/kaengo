@@ -26,6 +26,7 @@ export async function PUT(req: NextRequest) {
     data: {
       name: body.name,
       pricePerNight: body.pricePerNight ? Number(body.pricePerNight) : null,
+      priceRangeText: body.priceRangeText || null,
       availableRooms: body.availableRooms !== undefined ? Number(body.availableRooms) : undefined,
       promoText: body.promoText || null,
       googleMapsUrl: body.googleMapsUrl,
