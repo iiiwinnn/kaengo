@@ -150,22 +150,14 @@ export default function OpenApiPage() {
                 onClick={() => setApiKey("")}
                 className="text-xs bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg font-medium"
               >
-                ไม่ใส่ Key (Public)
+                ทดสอบแบบไม่ใช้ Key (Public)
               </button>
-              <button
-                type="button"
-                onClick={() => setApiKey("kk_prv_demo_private_organizer_key_2026")}
+              <Link
+                href="/business"
                 className="text-xs bg-amber-100 hover:bg-amber-200 text-amber-900 px-3 py-1.5 rounded-lg font-semibold"
               >
-                ใส่ Demo Key เอกชน
-              </button>
-              <button
-                type="button"
-                onClick={() => setApiKey("kk_gov_demo_government_khonkaen_key_2026")}
-                className="text-xs bg-teal-100 hover:bg-teal-200 text-teal-900 px-3 py-1.5 rounded-lg font-semibold"
-              >
-                ใส่ Demo Key ภาครัฐ
-              </button>
+                นำ API Key ของฉันมาใช้ (สำหรับผู้ผ่าน MOU)
+              </Link>
             </div>
           </div>
 

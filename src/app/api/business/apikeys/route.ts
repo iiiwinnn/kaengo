@@ -8,13 +8,22 @@ export async function GET() {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
+  const activeMou = await prisma.partnerApplication.findFirst({
+    where: { userId: user.id, status: "ACTIVE" },
+  });
+  const isSuperAdmin = user.permissions.includes("*");
+
+  if (!activeMou && !isSuperAdmin) {
+    return NextResponse.json({ keys: [], mouRequired: true });
+  }
+
   const keys = await prisma.apiKey.findMany({
     where: { userId: user.id },
     include: { _count: { select: { usageLogs: true } } },
     orderBy: { createdAt: "desc" },
   });
 
-  return NextResponse.json({ keys });
+  return NextResponse.json({ keys, mouRequired: false });
 }
 
 export async function POST(req: NextRequest) {
@@ -26,9 +35,14 @@ export async function POST(req: NextRequest) {
     hasPermission(user.permissions, "api:tier_private") ||
     hasPermission(user.permissions, "api:tier_government");
 
-  if (!canManage) {
+  const activeMou = await prisma.partnerApplication.findFirst({
+    where: { userId: user.id, status: "ACTIVE" },
+  });
+  const isSuperAdmin = user.permissions.includes("*");
+
+  if ((!activeMou && !isSuperAdmin) || !canManage) {
     return NextResponse.json(
-      { error: "บัญชีของคุณยังไม่มีสิทธิ์สร้าง API Key (ต้องผ่านการอนุมัติ MOU ก่อน)" },
+      { error: "คุณต้องผ่านการอนุมัติและลงนาม MOU (สถานะ ACTIVE) ก่อน จึงจะสามารถสร้าง API Key ได้" },
       { status: 403 }
     );
   }

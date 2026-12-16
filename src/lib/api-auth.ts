@@ -45,13 +45,29 @@ export async function authenticateOpenApi(req: NextRequest): Promise<{
   const keyHash = hashApiKey(rawKey.trim());
   const keyRecord = await prisma.apiKey.findUnique({
     where: { keyHash },
-    include: { user: { select: { fullName: true } } },
+    include: {
+      user: {
+        select: {
+          fullName: true,
+          role: { select: { slug: true } },
+          applications: { where: { status: "ACTIVE" }, select: { id: true } },
+        },
+      },
+    },
   });
 
   if (!keyRecord || !keyRecord.isActive) {
     return {
       ctx: { tier: "PUBLIC", apiKeyId: null, ownerName: null },
       error: { status: 401, message: "Invalid or revoked API Key" },
+    };
+  }
+
+  const isSuperAdmin = keyRecord.user.role.slug === "super-admin";
+  if (!isSuperAdmin && keyRecord.user.applications.length === 0) {
+    return {
+      ctx: { tier: "PUBLIC", apiKeyId: null, ownerName: null },
+      error: { status: 403, message: "API Key ถูกระงับ: บัญชีผู้ถือ Key ยังไม่มีสถานะ MOU ACTIVE" },
     };
   }
 

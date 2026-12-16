@@ -30,6 +30,7 @@ interface HotelItem {
 export default function BusinessDashboardPage() {
   const [user, setUser] = useState<{ fullName: string; role: { name: string; color: string }; permissions: string[] } | null>(null);
   const [keys, setKeys] = useState<ApiKeyItem[]>([]);
+  const [mouRequired, setMouRequired] = useState(false);
   const [newKeyName, setNewKeyName] = useState("");
   const [revealedKey, setRevealedKey] = useState("");
   const [hotels, setHotels] = useState<HotelItem[]>([]);
@@ -48,8 +49,11 @@ export default function BusinessDashboardPage() {
     setUser(me.user || null);
     if (me.user) {
       fetch("/api/business/apikeys")
-        .then((r) => (r.ok ? r.json() : { keys: [] }))
-        .then((d) => setKeys(d.keys || []));
+        .then((r) => (r.ok ? r.json() : { keys: [], mouRequired: true }))
+        .then((d) => {
+          setKeys(d.keys || []);
+          setMouRequired(Boolean(d.mouRequired));
+        });
       fetch("/api/business/hotel")
         .then((r) => (r.ok ? r.json() : { hotels: [] }))
         .then((d) => setHotels(d.hotels || []));
@@ -179,6 +183,25 @@ export default function BusinessDashboardPage() {
               </h2>
             </div>
 
+            {mouRequired ? (
+              <div className="p-5 rounded-2xl bg-amber-50 border border-amber-200 space-y-3">
+                <p className="text-sm font-bold text-amber-900">
+                  ยังไม่มีสิทธิ์สร้าง API Key (ต้องทำ MOU ให้เสร็จสมบูรณ์ก่อน)
+                </p>
+                <p className="text-xs text-amber-800">
+                  เมื่อคุณยื่นคำขอ MOU ผ่านการตรวจสอบจากเจ้าหน้าที่ และกดลงนาม MOU เรียบร้อยแล้ว ระบบจะปลดล็อกปุ่มสร้าง API Key ให้อัตโนมัติ
+                </p>
+                <div className="flex gap-2">
+                  <Link href="/partner/register" className="bg-slate-900 text-white text-xs font-bold px-4 py-2 rounded-xl">
+                    สมัครเข้าร่วม MOU
+                  </Link>
+                  <Link href="/partner/status" className="bg-white border border-amber-300 text-amber-900 text-xs font-bold px-4 py-2 rounded-xl">
+                    เช็กสถานะ MOU
+                  </Link>
+                </div>
+              </div>
+            ) : (
+              <>
             <div className="flex gap-2">
               <input
                 value={newKeyName}
@@ -240,6 +263,8 @@ export default function BusinessDashboardPage() {
                 ))
               )}
             </div>
+            </>
+            )}
           </div>
 
           {/* Right: Submit Event (with Dedup Check) */}

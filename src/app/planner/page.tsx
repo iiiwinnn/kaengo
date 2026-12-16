@@ -25,6 +25,7 @@ export default function PlannerPage() {
   const [districts, setDistricts] = useState<DistrictStat[]>([]);
   const [checkDate, setCheckDate] = useState("2026-12-24");
   const [checkDistrict, setCheckDistrict] = useState("mueang-khon-kaen");
+  const [apiKeyInput, setApiKeyInput] = useState("");
   const [conflictResult, setConflictResult] = useState<{
     overlappingCount: number;
     recommendation: string;
@@ -41,18 +42,22 @@ export default function PlannerPage() {
 
   const runConflictCheck = async () => {
     setErrorMsg("");
-    // Uses demo private key if user isn't supplying one, or calls public/private endpoint
+    setConflictResult(null);
+    if (!apiKeyInput.trim()) {
+      setErrorMsg("กรุณากรอก API Key ที่ได้รับจากการทำ MOU ก่อนใช้งาน");
+      return;
+    }
     const res = await fetch(
       `/api/v1/analytics/density?date=${encodeURIComponent(checkDate)}&district=${encodeURIComponent(checkDistrict)}`,
       {
         headers: {
-          "x-api-key": "kk_prv_demo_private_organizer_key_2026",
+          "x-api-key": apiKeyInput.trim(),
         },
       }
     );
     const data = await res.json();
     if (!res.ok) {
-      setErrorMsg(data.error || "ไม่สามารถตรวจสอบได้");
+      setErrorMsg(data.error || "API Key ไม่ถูกต้องหรือยังไม่ได้ทำ MOU");
       return;
     }
     setConflictResult(data.conflictCheck);
@@ -71,13 +76,22 @@ export default function PlannerPage() {
               ช่วยผู้จัดงานภาคเอกชนและหน่วยงานภาครัฐเลือกวัน-พื้นที่จัดงานไม่ให้ชนกับงานใหญ่
             </p>
           </div>
-          <a
-            href="/api/v1/analytics/government?format=csv&api_key=kk_gov_demo_government_khonkaen_key_2026"
-            className="inline-flex items-center gap-2 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition self-start"
-          >
-            <Download className="w-4 h-4" />
-            Export รายงานจังหวัด (CSV ภาครัฐ)
-          </a>
+          {apiKeyInput.trim() ? (
+            <a
+              href={`/api/v1/analytics/government?format=csv&api_key=${encodeURIComponent(apiKeyInput.trim())}`}
+              className="inline-flex items-center gap-2 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition self-start"
+            >
+              <Download className="w-4 h-4" />
+              Export รายงานจังหวัด (CSV ภาครัฐ)
+            </a>
+          ) : (
+            <Link
+              href="/partner/register"
+              className="inline-flex items-center gap-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition self-start"
+            >
+              ทำ MOU เพื่อรับสิทธิ์วิเคราะห์ & Export
+            </Link>
+          )}
         </div>
 
         <div className="grid lg:grid-cols-12 gap-6">
@@ -111,6 +125,18 @@ export default function PlannerPage() {
             </p>
 
             <div className="space-y-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  API Key (จากบัญชีที่ผ่าน MOU แล้ว) *
+                </label>
+                <input
+                  type="text"
+                  value={apiKeyInput}
+                  onChange={(e) => setApiKeyInput(e.target.value)}
+                  placeholder="วาง kk_prv_... หรือ kk_gov_..."
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-mono text-xs"
+                />
+              </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-600 mb-1">
                   วันที่ต้องการจัดงาน
