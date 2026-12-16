@@ -15,9 +15,9 @@ const prompt = Prompt({
 });
 
 export const metadata: Metadata = {
-  title: "KKisNow | ขอนแก่น อีเวนต์ — ศูนย์กลางข้อมูลกิจกรรมและที่พักจังหวัดขอนแก่น",
+  title: "KAEN GO | ศูนย์กลางข้อมูลกิจกรรมและที่พักจังหวัดขอนแก่น",
   description:
-    "รวมข้อมูลกิจกรรมทั้งจังหวัดขอนแก่น แผนที่แยกอำเภอ ที่พัก Partner Hotel ใกล้งาน ระบบ MOU และ Open API สำหรับภาคเอกชนและภาครัฐ",
+    "รวมข้อมูลกิจกรรมทั้งจังหวัดขอนแก่น แผนที่แยก 26 อำเภอ ที่พัก Partner Hotel ใกล้งาน ระบบ MOU และ Open API สำหรับภาคเอกชนและภาครัฐ",
 };
 
 export default function RootLayout({

@@ -3,7 +3,6 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { DokKhoonLogo } from "./DokKhoonLogo";
 import { LogOut, ShieldCheck, Building2, ChevronDown, Menu, X } from "lucide-react";
 
 interface NavUser {
@@ -50,17 +49,12 @@ export function Navbar({ darkBorder = false }: { darkBorder?: boolean }) {
     <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-100">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
         {/* Left Logo */}
-        <Link href="/" className="flex items-center gap-2.5 shrink-0">
-          <DokKhoonLogo className="w-8 h-8" />
-          <span className="h-5 w-px bg-slate-200 hidden sm:inline-block" />
-          <div className="flex flex-col leading-tight">
-            <span className="font-bold text-lg text-slate-900 tracking-tight">
-              ขอนแก่น อีเวนต์
-            </span>
-            <span className="text-[10px] font-medium text-slate-400 tracking-wider uppercase">
-              KKisNow Hub
-            </span>
-          </div>
+        <Link href="/" className="flex items-center shrink-0">
+          <img
+            src="/images/kaengo-logo.png"
+            alt="KAEN GO"
+            className="h-9 sm:h-10 w-auto object-contain"
+          />
         </Link>
 
         {/* Center Nav */}
