@@ -1,0 +1,85 @@
+import crypto from "crypto";
+import { NextRequest } from "next/server";
+import { prisma } from "./prisma";
+
+export type ApiTier = "PUBLIC" | "PRIVATE" | "GOVERNMENT";
+
+export function hashApiKey(rawKey: string): string {
+  return crypto.createHash("sha256").update(rawKey).digest("hex");
+}
+
+export function generateRawApiKey(tier: "PRIVATE" | "GOVERNMENT"): {
+  rawKey: string;
+  keyPrefix: string;
+  keyHash: string;
+} {
+  const prefixTag = tier === "GOVERNMENT" ? "kk_gov_" : "kk_prv_";
+  const randomPart = crypto.randomBytes(20).toString("hex");
+  const rawKey = `${prefixTag}${randomPart}`;
+  const keyPrefix = rawKey.slice(0, 14) + "...";
+  const keyHash = hashApiKey(rawKey);
+  return { rawKey, keyPrefix, keyHash };
+}
+
+export interface ApiAuthContext {
+  tier: ApiTier;
+  apiKeyId: string | null;
+  ownerName: string | null;
+}
+
+export async function authenticateOpenApi(req: NextRequest): Promise<{
+  ctx: ApiAuthContext;
+  error?: { status: number; message: string };
+}> {
+  const rawKey =
+    req.headers.get("x-api-key") ||
+    req.nextUrl.searchParams.get("api_key") ||
+    "";
+
+  if (!rawKey) {
+    return {
+      ctx: { tier: "PUBLIC", apiKeyId: null, ownerName: null },
+    };
+  }
+
+  const keyHash = hashApiKey(rawKey.trim());
+  const keyRecord = await prisma.apiKey.findUnique({
+    where: { keyHash },
+    include: { user: { select: { fullName: true } } },
+  });
+
+  if (!keyRecord || !keyRecord.isActive) {
+    return {
+      ctx: { tier: "PUBLIC", apiKeyId: null, ownerName: null },
+      error: { status: 401, message: "Invalid or revoked API Key" },
+    };
+  }
+
+  await prisma.apiKey.update({
+    where: { id: keyRecord.id },
+    data: { lastUsedAt: new Date() },
+  });
+
+  return {
+    ctx: {
+      tier: (keyRecord.tier === "GOVERNMENT" ? "GOVERNMENT" : "PRIVATE") as ApiTier,
+      apiKeyId: keyRecord.id,
+      ownerName: keyRecord.user.fullName,
+    },
+  };
+}
+
+export async function logApiUsage(
+  apiKeyId: string | null,
+  endpoint: string,
+  method: string,
+  statusCode: number
+) {
+  try {
+    await prisma.apiUsageLog.create({
+      data: { apiKeyId, endpoint, method, statusCode },
+    });
+  } catch {
+    // non-fatal logging
+  }
+}

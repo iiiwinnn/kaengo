@@ -1,0 +1,47 @@
+@import "tailwindcss";
+
+@theme {
+  --color-navy: #0F172A;
+  --color-navy-light: #1E293B;
+  --color-khoon: #FACC15;
+  --color-khoon-dark: #EAB308;
+  --color-cream: #FAF7F0;
+  --color-emerald-kk: #10B981;
+  --font-sans: "Noto Sans Thai", "Prompt", system-ui, -apple-system, sans-serif;
+}
+
+body {
+  font-family: var(--font-sans);
+  color: #0F172A;
+  background-color: #FFFFFF;
+  overflow-x: hidden;
+}
+
+/* Traditional Isan / Khon Kaen geometric diamond border strip */
+.isan-border {
+  height: 10px;
+  width: 100%;
+  background-color: #1E293B;
+  background-image:
+    linear-gradient(135deg, #FACC15 25%, transparent 25%),
+    linear-gradient(225deg, #FACC15 25%, transparent 25%),
+    linear-gradient(45deg, #334155 25%, transparent 25%),
+    linear-gradient(315deg, #334155 25%, #1E293B 25%);
+  background-position: 10px 0, 10px 0, 0 0, 0 0;
+  background-size: 20px 10px;
+  background-repeat: repeat-x;
+}
+
+.isan-border-light {
+  height: 8px;
+  width: 100%;
+  background-color: #FAF7F0;
+  background-image:
+    linear-gradient(135deg, #CBD5E1 25%, transparent 25%),
+    linear-gradient(225deg, #CBD5E1 25%, transparent 25%),
+    linear-gradient(45deg, #E2E8F0 25%, transparent 25%),
+    linear-gradient(315deg, #E2E8F0 25%, #FAF7F0 25%);
+  background-position: 8px 0, 8px 0, 0 0, 0 0;
+  background-size: 16px 8px;
+  background-repeat: repeat-x;
+}

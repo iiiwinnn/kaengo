@@ -1,0 +1,218 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Role {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  color       String   @default("#0F172A")
+  description String?
+  isSystem    Boolean  @default(false)
+  permissions String   @default("[]") // JSON array of permission keys
+  users       User[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model User {
+  id            String               @id @default(cuid())
+  fullName      String
+  email         String               @unique
+  phone         String?
+  passwordHash  String
+  emailVerified Boolean              @default(true)
+  otpCode       String?
+  roleId        String
+  role          Role                 @relation(fields: [roleId], references: [id])
+  applications  PartnerApplication[]
+  apiKeys       ApiKey[]
+  events        Event[]
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+}
+
+model PartnerApplication {
+  id                 String             @id @default(cuid())
+  requestCode        String             @unique
+  userId             String
+  user               User               @relation(fields: [userId], references: [id])
+  status             String             @default("DRAFT") // DRAFT, PENDING_REVIEW, REVISION_REQUIRED, APPROVED_FOR_SIGNING, ACTIVE, REJECTED
+  sector             String             @default("PRIVATE") // PRIVATE | GOVERNMENT
+  orgType            String             @default("ORGANIZER") // ORGANIZER, VENUE, HOTEL, LOCAL_BUSINESS, ASSOCIATION, GOVERNMENT_AGENCY
+  orgName            String
+  brandName          String?
+  registrationType   String?
+  taxId              String?
+  address            String?
+  province           String             @default("ขอนแก่น")
+  district           String?
+  subdistrict        String?
+  postalCode         String?
+  coordName          String?
+  coordPosition      String?
+  coordPhone         String?
+  coordEmail         String?
+  dynamicDetailsJson String             @default("{}")
+  signatoryName      String?
+  signatoryPosition  String?
+  signatoryEmail     String?
+  signatoryStatus    String?
+  mouAccepted        Boolean            @default(false)
+  signedAt           DateTime?
+  checklistJson      String             @default("{\"orgIdentity\":false,\"noDuplicate\":false,\"docsComplete\":false,\"signatoryVerified\":false,\"contactVerified\":false,\"rightsVerified\":false}")
+  adminNote          String?
+  revisionReason     String?
+  reviewedById       String?
+  documents          PartnerDocument[]
+  reviewLogs         PartnerReviewLog[]
+  hotels             Hotel[]
+  submittedAt        DateTime?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+}
+
+model PartnerDocument {
+  id            String             @id @default(cuid())
+  applicationId String
+  application   PartnerApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  docType       String
+  fileName      String
+  fileSize      Int
+  fileUrl       String
+  uploadedAt    DateTime           @default(now())
+}
+
+model PartnerReviewLog {
+  id            String             @id @default(cuid())
+  applicationId String
+  application   PartnerApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  actorName     String
+  action        String
+  note          String?
+  createdAt     DateTime           @default(now())
+}
+
+model District {
+  id        String   @id @default(cuid())
+  slug      String   @unique
+  nameTh    String
+  nameEn    String
+  lat       Float
+  lng       Float
+  svgPathId String?
+  events    Event[]
+  hotels    Hotel[]
+}
+
+model Event {
+  id                  String               @id @default(cuid())
+  slug                String               @unique
+  title               String
+  description         String
+  category            String
+  startDate           DateTime
+  endDate             DateTime
+  timeLabel           String               @default("09.00–18.00 น.")
+  isFree              Boolean              @default(true)
+  priceText           String?
+  isFeatured          Boolean              @default(false)
+  isAnnualMajor       Boolean              @default(false)
+  venueName           String
+  districtId          String
+  district            District             @relation(fields: [districtId], references: [id])
+  lat                 Float
+  lng                 Float
+  posterUrl           String
+  status              String               @default("PUBLISHED") // DRAFT, PUBLISHED, ARCHIVED, MERGED
+  primarySourceName   String               @default("KKisNow")
+  primarySourceUrl    String?
+  externalId          String?
+  createdById         String?
+  createdBy           User?                @relation(fields: [createdById], references: [id])
+  sources             EventSource[]
+  duplicateCandidates DuplicateCandidate[]
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+}
+
+model EventSource {
+  id             String   @id @default(cuid())
+  eventId        String
+  event          Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  sourceName     String
+  sourceUrl      String?
+  rawPayloadJson String   @default("{}")
+  importedAt     DateTime @default(now())
+}
+
+model DuplicateCandidate {
+  id                 String    @id @default(cuid())
+  incomingTitle      String
+  incomingDataJson   String
+  matchedEventId     String
+  matchedEvent       Event     @relation(fields: [matchedEventId], references: [id], onDelete: Cascade)
+  similarityScore    Float
+  scoreBreakdownJson String    @default("{}")
+  status             String    @default("PENDING") // PENDING, MERGED, KEPT_SEPARATE, REJECTED
+  resolvedById       String?
+  resolvedAt         DateTime?
+  createdAt          DateTime  @default(now())
+}
+
+model Hotel {
+  id                    String              @id @default(cuid())
+  name                  String
+  partnerApplicationId  String?
+  partnerApplication    PartnerApplication? @relation(fields: [partnerApplicationId], references: [id])
+  isVerifiedPartner     Boolean             @default(false)
+  accommodationType     String              @default("โรงแรม")
+  lat                   Float
+  lng                   Float
+  districtId            String
+  district              District            @relation(fields: [districtId], references: [id])
+  address               String
+  googleMapsUrl         String
+  imageUrl              String
+  pricePerNight         Int?
+  totalRooms            Int?
+  availableRooms        Int?
+  availabilityUpdatedAt DateTime?
+  amenitiesJson         String              @default("[\"Wi-Fi\", \"ที่จอดรถ\"]")
+  promoText             String?
+  phone                 String?
+  bookingUrl            String?
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
+}
+
+model ApiKey {
+  id               String        @id @default(cuid())
+  name             String
+  keyPrefix        String
+  keyHash          String        @unique
+  tier             String        @default("PRIVATE") // PRIVATE | GOVERNMENT
+  scopesJson       String        @default("[\"events:read\", \"analytics:density\"]")
+  rateLimitPerHour Int           @default(500)
+  isActive         Boolean       @default(true)
+  userId           String
+  user             User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lastUsedAt       DateTime?
+  usageLogs        ApiUsageLog[]
+  createdAt        DateTime      @default(now())
+}
+
+model ApiUsageLog {
+  id         String   @id @default(cuid())
+  apiKeyId   String?
+  apiKey     ApiKey?  @relation(fields: [apiKeyId], references: [id], onDelete: SetNull)
+  endpoint   String
+  method     String
+  statusCode Int
+  createdAt  DateTime @default(now())
+}
