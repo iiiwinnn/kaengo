@@ -38,8 +38,10 @@ export default function BusinessDashboardPage() {
   const [mouRequired, setMouRequired] = useState(false);
   const [newKeyName, setNewKeyName] = useState("");
   const [revealedKey, setRevealedKey] = useState("");
+  const currentYear = new Date().getFullYear();
   const [hotels, setHotels] = useState<HotelItem[]>([]);
-  const [occYear, setOccYear] = useState<number>(2026);
+  const [joinedYear, setJoinedYear] = useState<number>(currentYear);
+  const [occYear, setOccYear] = useState<number>(currentYear);
   const [occHotelId, setOccHotelId] = useState<string>("");
   const [occMonths, setOccMonths] = useState<number[]>(Array(12).fill(0));
   const [occSaving, setOccSaving] = useState(false);
@@ -64,10 +66,13 @@ export default function BusinessDashboardPage() {
           setMouRequired(Boolean(d.mouRequired));
         });
       fetch("/api/business/hotel")
-        .then((r) => (r.ok ? r.json() : { hotels: [] }))
+        .then((r) => (r.ok ? r.json() : { hotels: [], joinedYear: currentYear }))
         .then((d) => {
           const list = d.hotels || [];
           setHotels(list);
+          if (d.joinedYear) {
+            setJoinedYear(d.joinedYear);
+          }
           if (list.length > 0) {
             setOccHotelId(list[0].id);
           }
@@ -467,9 +472,14 @@ export default function BusinessDashboardPage() {
                     onChange={(e) => setOccYear(Number(e.target.value))}
                     className="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold"
                   >
-                    <option value={2025}>ปี 2568 (2025)</option>
-                    <option value={2026}>ปี 2569 (2026)</option>
-                    <option value={2027}>ปี 2570 (2027)</option>
+                    {Array.from(
+                      { length: Math.max(1, currentYear - Math.min(joinedYear, currentYear) + 1) },
+                      (_, i) => Math.min(joinedYear, currentYear) + i
+                    ).map((y) => (
+                      <option key={y} value={y}>
+                        ปี {y + 543} ({y})
+                      </option>
+                    ))}
                   </select>
                 </div>
               </div>

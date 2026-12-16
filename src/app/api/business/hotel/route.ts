@@ -11,7 +11,12 @@ export async function GET() {
     include: { hotels: true },
   });
 
-  return NextResponse.json({ hotels: app?.hotels || [] });
+  const joinedYear =
+    app?.signedAt?.getFullYear() ??
+    app?.createdAt?.getFullYear() ??
+    new Date().getFullYear();
+
+  return NextResponse.json({ hotels: app?.hotels || [], joinedYear });
 }
 
 export async function PUT(req: NextRequest) {
