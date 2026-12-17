@@ -32,12 +32,6 @@ export default async function CalendarPage() {
               เรียงลำดับตามวันจัดงาน พร้อมข้อมูลอำเภอและลิงก์ดูที่พักใกล้งาน
             </p>
           </div>
-          <Link
-            href="/planner"
-            className="bg-slate-900 text-white text-sm font-semibold px-5 py-2.5 rounded-xl hover:bg-slate-800 transition self-start"
-          >
-            ดูกราฟวิเคราะห์ช่วงจัดงาน →
-          </Link>
         </div>
 
         <div className="space-y-4">
@@ -49,27 +43,33 @@ export default async function CalendarPage() {
                 href={`/events/${ev.slug}`}
                 className="group bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center gap-5 hover:border-amber-400 hover:shadow-sm transition"
               >
-                <div className="w-16 h-16 rounded-2xl bg-slate-900 text-white flex flex-col items-center justify-center shrink-0">
+                <div className="w-16 py-2 rounded-2xl bg-slate-900 text-white flex flex-col items-center justify-center shrink-0">
                   <span className="text-xl font-bold leading-none">{d.getDate()}</span>
-                  <span className="text-xs text-amber-400 font-medium mt-1">
+                  <span className="text-xs text-amber-400 font-medium mt-1 leading-none">
                     {THAI_MONTHS[d.getMonth()]}
+                  </span>
+                  <span className="text-[10px] text-slate-300 font-medium mt-1 leading-none">
+                    {d.getFullYear() + 543}
                   </span>
                 </div>
 
-                <img
-                  src={ev.posterUrl}
-                  alt={ev.title}
-                  className="w-full sm:w-32 h-24 object-cover rounded-xl shrink-0 bg-slate-100"
-                />
+                {ev.posterUrl ? (
+                  <img
+                    src={ev.posterUrl}
+                    alt={ev.title}
+                    className="w-full sm:w-32 h-24 object-cover rounded-xl shrink-0 bg-slate-50"
+                  />
+                ) : (
+                  <div className="w-full sm:w-32 h-24 rounded-xl shrink-0 bg-slate-50 border border-slate-100 flex items-center justify-center text-slate-400 text-xs font-medium">
+                    ไม่มีรูป
+                  </div>
+                )}
 
                 <div className="flex-1 min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-[11px] font-semibold bg-sky-100 text-sky-800 px-2.5 py-0.5 rounded-full">
-                      {ev.category}
-                    </span>
-                    {ev.isFree && (
-                      <span className="text-[11px] font-semibold bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full">
-                        เข้าฟรี
+                    {ev.category && (
+                      <span className="text-[11px] font-semibold bg-sky-100 text-sky-800 px-2.5 py-0.5 rounded-full">
+                        {ev.category}
                       </span>
                     )}
                     <span className="text-[11px] text-slate-400">

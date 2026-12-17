@@ -67,7 +67,7 @@ export function HomeExplorer({ events, districts }: HomeExplorerProps) {
   };
 
   const categories = useMemo(
-    () => Array.from(new Set(events.map((e) => e.category))),
+    () => Array.from(new Set(events.map((e) => e.category).filter(Boolean))),
     [events]
   );
 
@@ -107,15 +107,16 @@ export function HomeExplorer({ events, districts }: HomeExplorerProps) {
     }));
   }, [districts, events]);
 
-  const featuredEvents = useMemo(
-    () => filteredEvents.filter((e) => e.isFeatured).slice(0, 3),
-    [filteredEvents]
-  );
+  const hasActiveFilter = Boolean(query || districtSlug || category || quickFilter);
 
-  const displayRecommended = featuredEvents.length > 0 ? featuredEvents : filteredEvents.slice(0, 3);
-  const upcomingEvents = filteredEvents.slice(0, 4);
-  const freeEvents = filteredEvents.filter((e) => e.isFree).slice(0, 4);
-  const annualEvents = filteredEvents.filter((e) => e.isAnnualMajor).slice(0, 4);
+  const displayRecommended = useMemo(() => {
+    if (hasActiveFilter) {
+      return filteredEvents;
+    }
+    const featured = filteredEvents.filter((e) => e.isFeatured);
+    const rest = filteredEvents.filter((e) => !e.isFeatured);
+    return [...featured, ...rest].slice(0, 6);
+  }, [filteredEvents, hasActiveFilter]);
 
   const renderCard = (ev: EventCardItem) => (
     <Link
@@ -123,12 +124,18 @@ export function HomeExplorer({ events, districts }: HomeExplorerProps) {
       href={`/events/${ev.slug}`}
       className="group block bg-white rounded-2xl border border-slate-100 overflow-hidden shadow-sm hover:shadow-md hover:border-amber-300 transition"
     >
-      <div className="relative aspect-[16/10] bg-slate-100 overflow-hidden">
-        <img
-          src={ev.posterUrl}
-          alt={ev.title}
-          className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
-        />
+      <div className="relative aspect-[16/10] bg-slate-50 overflow-hidden">
+        {ev.posterUrl ? (
+          <img
+            src={ev.posterUrl}
+            alt={ev.title}
+            className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+          />
+        ) : (
+          <div className="w-full h-full bg-slate-50 flex items-center justify-center text-slate-400 text-xs font-medium">
+            ไม่มีรูป
+          </div>
+        )}
         <span className="absolute top-3 left-3 bg-slate-900/90 text-white text-xs font-semibold px-3 py-1 rounded-full">
           {formatShortDate(ev.startDate)}
         </span>
@@ -146,13 +153,10 @@ export function HomeExplorer({ events, districts }: HomeExplorerProps) {
         </button>
       </div>
       <div className="p-4">
-        <div className="flex items-center gap-2 mb-1.5">
-          <span className="text-[11px] font-semibold bg-sky-50 text-sky-700 px-2 py-0.5 rounded-full">
-            {ev.category}
-          </span>
-          {ev.isFree && (
-            <span className="text-[11px] font-semibold bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-full">
-              เข้าฟรี
+        <div className="flex items-center gap-2 mb-1.5 min-h-[20px]">
+          {ev.category && (
+            <span className="text-[11px] font-semibold bg-sky-50 text-sky-700 px-2 py-0.5 rounded-full">
+              {ev.category}
             </span>
           )}
         </div>
@@ -266,7 +270,6 @@ export function HomeExplorer({ events, districts }: HomeExplorerProps) {
               {[
                 { key: "today", label: "วันนี้" },
                 { key: "weekend", label: "สุดสัปดาห์นี้" },
-                { key: "free", label: "เข้าฟรี" },
               ].map((pill) => {
                 const active = quickFilter === pill.key;
                 return (
@@ -326,12 +329,14 @@ export function HomeExplorer({ events, districts }: HomeExplorerProps) {
         </div>
       </section>
 
-      {/* RECOMMENDED EVENTS (Matching Image 1 Bottom Section) */}
+      {/* RECOMMENDED EVENTS / SEARCH RESULTS */}
       <section id="recommended-events" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 border-t border-slate-100">
         <div className="flex items-center justify-between mb-6">
           <h2 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
             <Sparkles className="w-5 h-5 text-amber-500" />
-            กิจกรรมแนะนำ
+            {hasActiveFilter
+              ? `ผลการค้นหากิจกรรม (${filteredEvents.length} งาน)`
+              : "กิจกรรมแนะนำ"}
           </h2>
           <Link
             href="/calendar"
@@ -340,46 +345,15 @@ export function HomeExplorer({ events, districts }: HomeExplorerProps) {
             ดูทั้งหมด <ChevronRight className="w-4 h-4" />
           </Link>
         </div>
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          {displayRecommended.map(renderCard)}
-        </div>
-      </section>
-
-      {/* CURATED SECTIONS FROM DOC PAGE 2 */}
-      <section className="bg-[#FAF7F0] py-12 mt-4">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
-          <div>
-            <div className="flex items-center justify-between mb-5">
-              <h2 className="text-xl font-bold text-slate-900">กิจกรรมที่กำลังจะมาถึง</h2>
-              <Link href="/calendar" className="text-xs font-semibold text-amber-700 hover:underline">
-                ดูปฏิทินทั้งหมด →
-              </Link>
-            </div>
-            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
-              {upcomingEvents.map(renderCard)}
-            </div>
+        {displayRecommended.length === 0 ? (
+          <div className="bg-slate-50 rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">
+            ไม่พบกิจกรรมที่ตรงกับเงื่อนไขการค้นหา
           </div>
-
-          <div>
-            <div className="flex items-center justify-between mb-5">
-              <h2 className="text-xl font-bold text-slate-900">งานเข้าฟรี</h2>
-            </div>
-            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
-              {freeEvents.map(renderCard)}
-            </div>
+        ) : (
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            {displayRecommended.map(renderCard)}
           </div>
-
-          {annualEvents.length > 0 && (
-            <div>
-              <div className="flex items-center justify-between mb-5">
-                <h2 className="text-xl font-bold text-slate-900">เทศกาลและงานใหญ่ประจำปี</h2>
-              </div>
-              <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
-                {annualEvents.map(renderCard)}
-              </div>
-            </div>
-          )}
-        </div>
+        )}
       </section>
 
       {/* PARTNER & OPEN API CTA BANNER */}

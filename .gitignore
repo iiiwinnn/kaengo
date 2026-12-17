@@ -8,3 +8,6 @@ public/uploads/imported/
 public/uploads/mou/
 *.tsbuildinfo
 next-env.d.ts
+
+.vercel
+.env*

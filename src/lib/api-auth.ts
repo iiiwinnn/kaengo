@@ -4,6 +4,17 @@ import { prisma } from "./prisma";
 
 export type ApiTier = "PUBLIC" | "PRIVATE" | "GOVERNMENT";
 
+export const API_KEY_TTL_DAYS = 30;
+const API_KEY_TTL_MS = API_KEY_TTL_DAYS * 24 * 60 * 60 * 1000;
+
+export function getApiKeyExpiresAt(createdAt: Date): Date {
+  return new Date(createdAt.getTime() + API_KEY_TTL_MS);
+}
+
+export function isApiKeyExpired(createdAt: Date): boolean {
+  return Date.now() >= getApiKeyExpiresAt(createdAt).getTime();
+}
+
 export function hashApiKey(rawKey: string): string {
   return crypto.createHash("sha256").update(rawKey).digest("hex");
 }
@@ -60,6 +71,13 @@ export async function authenticateOpenApi(req: NextRequest): Promise<{
     return {
       ctx: { tier: "PUBLIC", apiKeyId: null, ownerName: null },
       error: { status: 401, message: "Invalid or revoked API Key" },
+    };
+  }
+
+  if (isApiKeyExpired(keyRecord.createdAt)) {
+    return {
+      ctx: { tier: "PUBLIC", apiKeyId: null, ownerName: null },
+      error: { status: 401, message: `API Key หมดอายุแล้ว (ครบกำหนด ${API_KEY_TTL_DAYS} วัน) กรุณาสร้าง Key ใหม่` },
     };
   }
 

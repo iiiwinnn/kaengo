@@ -459,7 +459,38 @@ export default function PartnerRegisterPage() {
                         <label className="block text-xs font-semibold text-slate-600 mb-1">
                           {f.label}
                         </label>
-                        {f.type === "textarea" ? (
+                        {f.key === "imageUrl" ? (
+                          <div className="flex gap-2">
+                            <input
+                              type={f.type || "text"}
+                              value={dynamicDetails[f.key] || ""}
+                              onChange={(e) =>
+                                setDynamicDetails({ ...dynamicDetails, [f.key]: e.target.value })
+                              }
+                              placeholder={f.placeholder}
+                              className="flex-1 px-3.5 py-2 rounded-xl border border-slate-200 text-sm"
+                            />
+                            <label className="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold px-3.5 py-2 rounded-xl cursor-pointer shrink-0 flex items-center">
+                              อัปโหลดรูป
+                              <input
+                                type="file"
+                                className="hidden"
+                                accept="image/*"
+                                onChange={async (e) => {
+                                  const file = e.target.files?.[0];
+                                  if (!file) return;
+                                  const fd = new FormData();
+                                  fd.append("file", file);
+                                  const res = await fetch("/api/upload", { method: "POST", body: fd });
+                                  const d = await res.json();
+                                  if (res.ok && d.fileUrl) {
+                                    setDynamicDetails((prev) => ({ ...prev, imageUrl: d.fileUrl }));
+                                  }
+                                }}
+                              />
+                            </label>
+                          </div>
+                        ) : f.type === "textarea" ? (
                           <textarea
                             rows={2}
                             value={dynamicDetails[f.key] || ""}

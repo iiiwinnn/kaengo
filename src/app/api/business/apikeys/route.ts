@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
-import { generateRawApiKey } from "@/lib/api-auth";
+import { generateRawApiKey, getApiKeyExpiresAt, isApiKeyExpired, API_KEY_TTL_DAYS } from "@/lib/api-auth";
 
 export async function GET() {
   const user = await getCurrentUser();
@@ -13,17 +13,33 @@ export async function GET() {
   });
   const isSuperAdmin = user.permissions.includes("*");
 
+  const canSubmitEvents = Boolean((activeMou && activeMou.orgType === "ORGANIZER") || isSuperAdmin);
+
   if (!activeMou && !isSuperAdmin) {
-    return NextResponse.json({ keys: [], mouRequired: true });
+    return NextResponse.json({ keys: [], mouRequired: true, canSubmitEvents: false });
   }
 
-  const keys = await prisma.apiKey.findMany({
+  const rawKeys = await prisma.apiKey.findMany({
     where: { userId: user.id },
     include: { _count: { select: { usageLogs: true } } },
     orderBy: { createdAt: "desc" },
   });
 
-  return NextResponse.json({ keys, mouRequired: false });
+  const keys = rawKeys.map((k) => {
+    const expiresAt = getApiKeyExpiresAt(k.createdAt);
+    const isExpired = isApiKeyExpired(k.createdAt);
+    const daysRemaining = Math.max(0, Math.ceil((expiresAt.getTime() - Date.now()) / (24 * 60 * 60 * 1000)));
+    return {
+      ...k,
+      expiresAt: expiresAt.toISOString(),
+      isExpired,
+      daysRemaining,
+    };
+  });
+
+  const hasActiveKey = keys.some((k) => k.isActive && !k.isExpired);
+
+  return NextResponse.json({ keys, mouRequired: false, hasActiveKey, canSubmitEvents });
 }
 
 export async function POST(req: NextRequest) {
@@ -44,6 +60,22 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       { error: "คุณต้องผ่านการอนุมัติและลงนาม MOU (สถานะ ACTIVE) ก่อน จึงจะสามารถสร้าง API Key ได้" },
       { status: 403 }
+    );
+  }
+
+  // Enforce 1 active non-expired key per account (30-day TTL)
+  const cutoff = new Date(Date.now() - API_KEY_TTL_DAYS * 24 * 60 * 60 * 1000);
+  const existingActive = await prisma.apiKey.findFirst({
+    where: {
+      userId: user.id,
+      isActive: true,
+      createdAt: { gt: cutoff },
+    },
+  });
+  if (existingActive) {
+    return NextResponse.json(
+      { error: `1 บัญชีสร้างได้เพียง 1 Key ที่ใช้งานอยู่ (อายุ ${API_KEY_TTL_DAYS} วัน) กรุณากดยกเลิก Key เดิมก่อนหรือรอให้หมดอายุ` },
+      { status: 409 }
     );
   }
 

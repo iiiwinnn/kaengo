@@ -20,23 +20,39 @@ interface DuplicateCandidateItem {
   };
 }
 
+interface DistrictOption {
+  id: string;
+  nameTh: string;
+  slug: string;
+  lat: number;
+  lng: number;
+}
+
 interface EventRow {
   id: string;
   title: string;
   category: string;
+  startDate: string;
+  endDate: string;
   venueName: string;
+  districtId: string;
+  lat: number;
+  lng: number;
   timeLabel: string;
+  posterUrl: string;
   isFree: boolean;
   isFeatured: boolean;
   status: string;
   description: string;
   primarySourceName: string;
+  primarySourceUrl: string | null;
   district: { nameTh: string };
 }
 
 export default function AdminEventsPage() {
   const [tab, setTab] = useState<"import" | "duplicates" | "manage">("duplicates");
   const [importUrl, setImportUrl] = useState("");
+  const [maxPages, setMaxPages] = useState(5);
   const [bulkJson, setBulkJson] = useState(
     JSON.stringify(
       [
@@ -60,6 +76,7 @@ export default function AdminEventsPage() {
 
   const [candidates, setCandidates] = useState<DuplicateCandidateItem[]>([]);
   const [events, setEvents] = useState<EventRow[]>([]);
+  const [districts, setDistricts] = useState<DistrictOption[]>([]);
   const [editingEvent, setEditingEvent] = useState<EventRow | null>(null);
 
   const loadAll = () => {
@@ -67,8 +84,11 @@ export default function AdminEventsPage() {
       .then((r) => (r.ok ? r.json() : { candidates: [] }))
       .then((d) => setCandidates(d.candidates || []));
     fetch("/api/admin/events")
-      .then((r) => (r.ok ? r.json() : { events: [] }))
-      .then((d) => setEvents(d.events || []));
+      .then((r) => (r.ok ? r.json() : { events: [], districts: [] }))
+      .then((d) => {
+        setEvents(d.events || []);
+        setDistricts(d.districts || []);
+      });
   };
 
   useEffect(() => {
@@ -81,7 +101,11 @@ export default function AdminEventsPage() {
     const res = await fetch("/api/admin/import", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ mode: "url", url: importUrl }),
+      body: JSON.stringify({
+        mode: "url",
+        url: importUrl,
+        maxPages,
+      }),
     });
     const data = await res.json();
     setImporting(false);
@@ -136,6 +160,13 @@ export default function AdminEventsPage() {
   const deleteEvent = async (id: string) => {
     if (!confirm("ต้องการลบกิจกรรมนี้หรือไม่?")) return;
     await fetch(`/api/admin/events?id=${id}`, { method: "DELETE" });
+    loadAll();
+  };
+
+  const deleteAllEvents = async () => {
+    if (events.length === 0) return;
+    if (!confirm(`ยืนยันลบกิจกรรมทั้งหมดในระบบ (${events.length} รายการ) หรือไม่? การกระทำนี้ไม่สามารถกู้คืนได้`)) return;
+    await fetch("/api/admin/events?all=true", { method: "DELETE" });
     loadAll();
   };
 
@@ -257,13 +288,23 @@ export default function AdminEventsPage() {
             <p className="text-xs text-slate-500">
               ระบบจะดึงเฉพาะชื่อ วันเวลา สถานที่ สรุปย่อ และรูปภาพโปสเตอร์ พร้อมแนบลิงก์เครดิตกลับไปยังเว็บต้นทาง (Win-Win) และตรวจซ้ำอัตโนมัติ
             </p>
-            <div className="flex gap-2">
+            <div className="flex flex-col sm:flex-row gap-2">
               <input
                 value={importUrl}
                 onChange={(e) => setImportUrl(e.target.value)}
-                placeholder="https://allthaievent.com/event/50100/"
+                placeholder="วางลิงก์เว็บกิจกรรม หรือลิงก์ JSON API ช่องเดียวจบ (ระบบแยก Type ให้อัตโนมัติ)"
                 className="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 text-sm"
               />
+              <select
+                value={maxPages}
+                onChange={(e) => setMaxPages(Number(e.target.value))}
+                className="px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white"
+              >
+                <option value={1}>ดึง 1 หน้า</option>
+                <option value={5}>ไล่ดึงสูงสุด 5 หน้า (แนะนำ)</option>
+                <option value={10}>ไล่ดึงสูงสุด 10 หน้า</option>
+                <option value={15}>ไล่ดึงสูงสุด 15 หน้า</option>
+              </select>
               <button
                 type="button"
                 disabled={importing || !importUrl}
@@ -307,15 +348,30 @@ export default function AdminEventsPage() {
       {/* TAB 3: Manage & Edit Events */}
       {tab === "manage" && (
         <div className="bg-white rounded-3xl border border-slate-200 p-6 space-y-4">
-          <h2 className="text-lg font-bold text-slate-900">รายการกิจกรรมทั้งหมดในระบบ</h2>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-lg font-bold text-slate-900">
+              รายการกิจกรรมทั้งหมดในระบบ ({events.length})
+            </h2>
+            <button
+              type="button"
+              disabled={events.length === 0}
+              onClick={deleteAllEvents}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold disabled:opacity-40 transition"
+            >
+              <Trash2 className="w-4 h-4" />
+              ลบทั้งหมด ({events.length})
+            </button>
+          </div>
           <div className="space-y-2.5">
             {events.map((ev) => (
               <div key={ev.id} className="p-4 rounded-2xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="text-[11px] font-bold bg-sky-100 text-sky-800 px-2 py-0.5 rounded-full">
-                      {ev.category}
-                    </span>
+                    {ev.category && (
+                      <span className="text-[11px] font-bold bg-sky-100 text-sky-800 px-2 py-0.5 rounded-full">
+                        {ev.category}
+                      </span>
+                    )}
                     <span className="text-xs text-slate-400">อ.{ev.district.nameTh}</span>
                   </div>
                   <p className="font-bold text-slate-900 mt-1">{ev.title}</p>
@@ -343,28 +399,215 @@ export default function AdminEventsPage() {
         </div>
       )}
 
-      {/* Edit Modal */}
+      {/* Edit Modal (All Event Fields) */}
       {editingEvent && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 space-y-4">
-            <h3 className="text-lg font-bold text-slate-900">แก้ไขข้อมูลกิจกรรม</h3>
-            <input
-              value={editingEvent.title}
-              onChange={(e) => setEditingEvent({ ...editingEvent, title: e.target.value })}
-              className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm"
-            />
-            <input
-              value={editingEvent.venueName}
-              onChange={(e) => setEditingEvent({ ...editingEvent, venueName: e.target.value })}
-              className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm"
-            />
-            <textarea
-              rows={3}
-              value={editingEvent.description}
-              onChange={(e) => setEditingEvent({ ...editingEvent, description: e.target.value })}
-              className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm"
-            />
-            <label className="flex items-center gap-2 text-xs text-slate-700">
+          <div className="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h3 className="text-lg font-bold text-slate-900">แก้ไขข้อมูลกิจกรรมทั้งหมด</h3>
+              <button type="button" onClick={() => setEditingEvent(null)} className="text-slate-400 hover:text-slate-700">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="grid sm:grid-cols-2 gap-3 text-sm">
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-semibold text-slate-600 mb-1">ชื่อกิจกรรม</label>
+                <input
+                  value={editingEvent.title}
+                  onChange={(e) => setEditingEvent({ ...editingEvent, title: e.target.value })}
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">หมวดหมู่ / แท็ก (เว้นว่างได้)</label>
+                <select
+                  value={editingEvent.category}
+                  onChange={(e) => setEditingEvent({ ...editingEvent, category: e.target.value })}
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white"
+                >
+                  <option value="">ไม่ใส่แท็ก</option>
+                  <option value="เทศกาล">เทศกาล</option>
+                  <option value="คอนเสิร์ต">คอนเสิร์ต</option>
+                  <option value="งานแสดงสินค้า">งานแสดงสินค้า</option>
+                  <option value="งานสัมมนา">งานสัมมนา</option>
+                  <option value="กีฬา">กีฬา</option>
+                  <option value="งานวิ่ง">งานวิ่ง</option>
+                  <option value="วัฒนธรรม">วัฒนธรรม</option>
+                  <option value="ดาราศาสตร์">ดาราศาสตร์</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">สถานะการเผยแพร่</label>
+                <select
+                  value={editingEvent.status}
+                  onChange={(e) => setEditingEvent({ ...editingEvent, status: e.target.value })}
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white"
+                >
+                  <option value="PUBLISHED">เผยแพร่ (PUBLISHED)</option>
+                  <option value="DRAFT">ฉบับร่าง (DRAFT)</option>
+                  <option value="ARCHIVED">เก็บถาวร (ARCHIVED)</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">วันเริ่มต้น</label>
+                <input
+                  type="date"
+                  value={editingEvent.startDate ? editingEvent.startDate.slice(0, 10) : ""}
+                  onChange={(e) => setEditingEvent({ ...editingEvent, startDate: e.target.value })}
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">วันสิ้นสุด</label>
+                <input
+                  type="date"
+                  value={editingEvent.endDate ? editingEvent.endDate.slice(0, 10) : ""}
+                  onChange={(e) => setEditingEvent({ ...editingEvent, endDate: e.target.value })}
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">เวลาจัดงาน</label>
+                <input
+                  value={editingEvent.timeLabel}
+                  onChange={(e) => setEditingEvent({ ...editingEvent, timeLabel: e.target.value })}
+                  placeholder="09.00–18.00 น."
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">อำเภอ</label>
+                <select
+                  value={editingEvent.districtId}
+                  onChange={(e) => {
+                    const d = districts.find((x) => x.id === e.target.value);
+                    setEditingEvent({
+                      ...editingEvent,
+                      districtId: e.target.value,
+                      lat: d ? d.lat : editingEvent.lat,
+                      lng: d ? d.lng : editingEvent.lng,
+                    });
+                  }}
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white"
+                >
+                  {districts.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      อ.{d.nameTh}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-semibold text-slate-600 mb-1">สถานที่จัดงาน</label>
+                <input
+                  value={editingEvent.venueName}
+                  onChange={(e) => setEditingEvent({ ...editingEvent, venueName: e.target.value })}
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">พิกัด Latitude</label>
+                <input
+                  type="number"
+                  step="any"
+                  value={editingEvent.lat}
+                  onChange={(e) => setEditingEvent({ ...editingEvent, lat: Number(e.target.value) })}
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">พิกัด Longitude</label>
+                <input
+                  type="number"
+                  step="any"
+                  value={editingEvent.lng}
+                  onChange={(e) => setEditingEvent({ ...editingEvent, lng: Number(e.target.value) })}
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200"
+                />
+              </div>
+
+              <div className="sm:col-span-2 space-y-2">
+                <label className="block text-xs font-semibold text-slate-600">รูปโปสเตอร์ (วาง URL, อัปโหลด หรือล้างรูป)</label>
+                <div className="flex gap-2">
+                  <input
+                    value={editingEvent.posterUrl}
+                    onChange={(e) => setEditingEvent({ ...editingEvent, posterUrl: e.target.value })}
+                    placeholder="https://... (เว้นว่างหากไม่มีรูป)"
+                    className="flex-1 px-3.5 py-2 rounded-xl border border-slate-200 text-xs"
+                  />
+                  <label className="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold px-3 py-2 rounded-xl cursor-pointer shrink-0 flex items-center">
+                    อัปโหลดรูป
+                    <input
+                      type="file"
+                      className="hidden"
+                      accept="image/*"
+                      onChange={async (e) => {
+                        const f = e.target.files?.[0];
+                        if (!f) return;
+                        const fd = new FormData();
+                        fd.append("file", f);
+                        const res = await fetch("/api/upload", { method: "POST", body: fd });
+                        const d = await res.json();
+                        if (res.ok && d.fileUrl) {
+                          setEditingEvent((prev) => (prev ? { ...prev, posterUrl: d.fileUrl } : null));
+                        }
+                      }}
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setEditingEvent({ ...editingEvent, posterUrl: "" })}
+                    className="px-3 py-2 rounded-xl border border-slate-200 text-xs text-slate-600 hover:bg-slate-50 shrink-0"
+                  >
+                    ล้างรูป
+                  </button>
+                </div>
+                {editingEvent.posterUrl && (
+                  <img src={editingEvent.posterUrl} alt="preview" className="h-24 rounded-xl object-cover border border-slate-200" />
+                )}
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-semibold text-slate-600 mb-1">ภาพรวมงาน / รายละเอียด</label>
+                <textarea
+                  rows={3}
+                  value={editingEvent.description}
+                  onChange={(e) => setEditingEvent({ ...editingEvent, description: e.target.value })}
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">ชื่อแหล่งที่มา</label>
+                <input
+                  value={editingEvent.primarySourceName}
+                  onChange={(e) => setEditingEvent({ ...editingEvent, primarySourceName: e.target.value })}
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">ลิงก์เว็บต้นทาง</label>
+                <input
+                  value={editingEvent.primarySourceUrl || ""}
+                  onChange={(e) => setEditingEvent({ ...editingEvent, primarySourceUrl: e.target.value })}
+                  placeholder="https://..."
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200"
+                />
+              </div>
+            </div>
+
+            <label className="flex items-center gap-2 text-xs text-slate-700 pt-1">
               <input
                 type="checkbox"
                 checked={editingEvent.isFeatured}
@@ -372,7 +615,8 @@ export default function AdminEventsPage() {
               />
               แสดงในหมวด "กิจกรรมแนะนำ" หน้าแรก
             </label>
-            <div className="flex justify-end gap-2">
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
               <button type="button" onClick={() => setEditingEvent(null)} className="px-4 py-2 rounded-xl border border-slate-200 text-sm">
                 ยกเลิก
               </button>

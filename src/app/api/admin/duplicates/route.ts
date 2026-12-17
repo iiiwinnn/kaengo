@@ -79,7 +79,7 @@ export async function POST(req: NextRequest) {
           districtId: district.id,
           lat: district.lat,
           lng: district.lng,
-          posterUrl: incoming.posterUrl || getFallbackPoster(incoming.category || "เทศกาล"),
+          posterUrl: incoming.posterUrl || "",
           primarySourceName: incoming.sourceName || "KKisNow",
           primarySourceUrl: incoming.sourceUrl || null,
           createdById: admin.id,

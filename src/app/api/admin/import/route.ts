@@ -18,14 +18,18 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const itemsToProcess = [];
 
-    if (body.mode === "url" && body.url) {
-      const metas = await scrapeEventsFromUrl(body.url);
+    if (body.mode === "url" && (body.url || body.loadMoreApiUrl)) {
+      const targetUrl = body.url || body.loadMoreApiUrl;
+      const metas = await scrapeEventsFromUrl(targetUrl, {
+        maxPages: typeof body.maxPages === "number" ? body.maxPages : Number(body.maxPages) || 5,
+        loadMoreApiUrl: typeof body.loadMoreApiUrl === "string" ? body.loadMoreApiUrl : undefined,
+      });
       itemsToProcess.push(...metas);
     } else if (body.mode === "bulk" && Array.isArray(body.items)) {
       for (const item of body.items) {
         const posterUrl = item.posterUrl?.startsWith("http")
-          ? await cacheRemoteImageLocally(item.posterUrl, item.category || "เทศกาล")
-          : item.posterUrl || getFallbackPoster(item.category || "เทศกาล");
+          ? await cacheRemoteImageLocally(item.posterUrl, item.category || "")
+          : item.posterUrl || "";
         itemsToProcess.push({
           title: item.title,
           description: item.description || item.title,
@@ -50,7 +54,12 @@ export async function POST(req: NextRequest) {
       select: { id: true, title: true, startDate: true, endDate: true, venueName: true, lat: true, lng: true },
     });
 
-    const results = { published: 0, duplicatesFound: 0, items: [] as Array<Record<string, unknown>> };
+    const results = {
+      published: 0,
+      autoMerged: 0,
+      duplicatesFound: 0,
+      items: [] as Array<Record<string, unknown>>,
+    };
 
     for (const item of itemsToProcess) {
       const district = await prisma.district.findUnique({
@@ -73,19 +82,51 @@ export async function POST(req: NextRequest) {
         existingEvents
       );
 
-      if (dup) {
+      if (dup && dup.decision === "AUTO_MERGE") {
+        // High confidence duplicate: auto-merge attribution without bothering admin
+        const existingSource = item.sourceUrl
+          ? await prisma.eventSource.findFirst({
+              where: { eventId: dup.matchedEventId, sourceUrl: item.sourceUrl },
+            })
+          : null;
+        if (!existingSource) {
+          await prisma.eventSource.create({
+            data: {
+              eventId: dup.matchedEventId,
+              sourceName: item.sourceName,
+              sourceUrl: item.sourceUrl,
+              rawPayloadJson: JSON.stringify(item),
+            },
+          });
+        }
+        results.autoMerged += 1;
+        results.items.push({
+          status: "AUTO_MERGED",
+          title: item.title,
+          matchedEventId: dup.matchedEventId,
+          score: dup.similarityScore,
+          reason: dup.reason,
+        });
+      } else if (dup) {
+        // Uncertain (60%-84%): queue for admin review
         const candidate = await prisma.duplicateCandidate.create({
           data: {
             incomingTitle: item.title,
             incomingDataJson: JSON.stringify(item),
             matchedEventId: dup.matchedEventId,
             similarityScore: dup.similarityScore,
-            scoreBreakdownJson: JSON.stringify(dup.breakdown),
+            scoreBreakdownJson: JSON.stringify({ ...dup.breakdown, reason: dup.reason }),
             status: "PENDING",
           },
         });
         results.duplicatesFound += 1;
-        results.items.push({ status: "DUPLICATE_QUEUED", title: item.title, score: dup.similarityScore, candidateId: candidate.id });
+        results.items.push({
+          status: "DUPLICATE_QUEUED",
+          title: item.title,
+          score: dup.similarityScore,
+          reason: dup.reason,
+          candidateId: candidate.id,
+        });
       } else {
         const slug = `${item.title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").slice(0, 40)}-${Date.now().toString(36)}`;
         const created = await prisma.event.create({

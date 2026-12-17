@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
-import { extractGoogleMapsInfo } from "@/lib/geo";
+import { revalidatePath } from "next/cache";
+import { extractGoogleMapsInfo, resolveHotelPhotoUrl } from "@/lib/geo";
 
 export async function POST(
   _req: NextRequest,
@@ -83,9 +84,16 @@ export async function POST(
               )}`;
 
         const gmapsInfo = await extractGoogleMapsInfo(mapsUrl);
-        const resolvedImageUrl = details.imageUrl?.startsWith("http")
-          ? details.imageUrl
-          : gmapsInfo.photoUrl || "/images/hotels/hotel-a.jpg";
+        const hotelDisplayName = details.hotelName || app.orgName;
+        const resolvedImageUrl = await resolveHotelPhotoUrl({
+          hotelName: hotelDisplayName,
+          mapsUrl,
+          lat: gmapsInfo.lat,
+          lng: gmapsInfo.lng,
+          explicitImageUrl: details.imageUrl,
+          mapsPhotoUrl: gmapsInfo.photoUrl,
+          websiteUrl: gmapsInfo.websiteUrl,
+        });
 
         await prisma.hotel.create({
           data: {
@@ -112,5 +120,6 @@ export async function POST(
     }
   }
 
+  revalidatePath("/events/[id]", "page");
   return NextResponse.json({ application: updated });
 }

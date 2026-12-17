@@ -136,31 +136,28 @@ export default async function EventDetailPage({
         <div className="grid lg:grid-cols-12 gap-8 items-start">
           {/* Left Poster */}
           <div className="lg:col-span-6">
-            <div className="rounded-3xl overflow-hidden border border-slate-100 shadow-sm aspect-[16/10] bg-slate-900">
-              <img
-                src={event.posterUrl}
-                alt={event.title}
-                className="w-full h-full object-cover"
-              />
+            <div className="rounded-3xl overflow-hidden border border-slate-100 shadow-sm aspect-[16/10] bg-slate-50">
+              {event.posterUrl ? (
+                <img
+                  src={event.posterUrl}
+                  alt={event.title}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <div className="w-full h-full bg-slate-50 flex items-center justify-center text-slate-400 text-sm font-medium">
+                  ไม่มีรูป
+                </div>
+              )}
             </div>
           </div>
 
           {/* Right Metadata */}
           <div className="lg:col-span-6 space-y-4">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-block bg-sky-100 text-sky-800 text-xs font-semibold px-3 py-1 rounded-full">
-                {event.category}
-              </span>
-              {event.isFree ? (
-                <span className="inline-block bg-emerald-100 text-emerald-800 text-xs font-semibold px-3 py-1 rounded-full">
-                  เข้าฟรี
+              {event.category && (
+                <span className="inline-block bg-sky-100 text-sky-800 text-xs font-semibold px-3 py-1 rounded-full">
+                  {event.category}
                 </span>
-              ) : (
-                event.priceText && (
-                  <span className="inline-block bg-amber-100 text-amber-800 text-xs font-semibold px-3 py-1 rounded-full">
-                    {event.priceText}
-                  </span>
-                )
               )}
             </div>
 

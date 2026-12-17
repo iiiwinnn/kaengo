@@ -18,6 +18,38 @@ export async function POST(req: NextRequest) {
     const buffer = Buffer.from(bytes);
     const ext = path.extname(file.name) || ".pdf";
     const filename = `${crypto.randomBytes(10).toString("hex")}${ext}`;
+    const mime = file.type || "application/octet-stream";
+
+    // Prefer Supabase Storage public bucket when configured
+    const supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (supabaseUrl && supabaseKey && mime.startsWith("image/")) {
+      try {
+        const uploadRes = await fetch(
+          `${supabaseUrl.replace(/\/$/, "")}/storage/v1/object/hotel-images/${filename}`,
+          {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${supabaseKey}`,
+              apikey: supabaseKey,
+              "Content-Type": mime,
+              "x-upsert": "true",
+            },
+            body: buffer,
+          }
+        );
+        if (uploadRes.ok) {
+          const publicUrl = `${supabaseUrl.replace(/\/$/, "")}/storage/v1/object/public/hotel-images/${filename}`;
+          return NextResponse.json({
+            fileName: file.name,
+            fileSize: file.size,
+            fileUrl: publicUrl,
+          });
+        }
+      } catch {
+        // Fall through to local/inline fallback
+      }
+    }
 
     try {
       const uploadDir = path.join(process.cwd(), "public", "uploads", "mou");

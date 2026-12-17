@@ -12,6 +12,9 @@ interface ApiKeyItem {
   tier: string;
   rateLimitPerHour: number;
   isActive: boolean;
+  expiresAt?: string;
+  isExpired?: boolean;
+  daysRemaining?: number;
   _count: { usageLogs: number };
 }
 
@@ -49,22 +52,55 @@ export default function BusinessDashboardPage() {
 
   // Event submission form
   const [evTitle, setEvTitle] = useState("");
-  const [evCategory, setEvCategory] = useState("เทศกาล");
+  const [evCategory, setEvCategory] = useState("");
   const [evDate, setEvDate] = useState("2026-12-28");
+  const [evEndDate, setEvEndDate] = useState("2026-12-28");
+  const [evTimeLabel, setEvTimeLabel] = useState("09.00–18.00 น.");
   const [evVenue, setEvVenue] = useState("");
   const [evDistrict, setEvDistrict] = useState("mueang-khon-kaen");
+  const [evMapsUrl, setEvMapsUrl] = useState("");
+  const [evPosterUrl, setEvPosterUrl] = useState("");
   const [evDesc, setEvDesc] = useState("");
+  const [evSourceName, setEvSourceName] = useState("");
+  const [evSourceUrl, setEvSourceUrl] = useState("");
+  const [myEvents, setMyEvents] = useState<Array<{
+    id: string;
+    slug: string;
+    title: string;
+    category: string;
+    startDate: string;
+    venueName: string;
+    posterUrl: string;
+    status: string;
+    district: { nameTh: string };
+  }>>([]);
+  const [allDistricts, setAllDistricts] = useState<Array<{ id: string; nameTh: string; slug: string }>>([]);
+  const [canSubmitEvents, setCanSubmitEvents] = useState(false);
   const [evFeedback, setEvFeedback] = useState<{ type: "ok" | "dup" | "err"; msg: string } | null>(null);
+
+  const loadMyEvents = () => {
+    fetch("/api/business/events")
+      .then((r) => (r.ok ? r.json() : { events: [], districts: [] }))
+      .then((d) => {
+        setMyEvents(d.events || []);
+        if (Array.isArray(d.districts) && d.districts.length > 0) {
+          setAllDistricts(d.districts);
+        }
+      });
+  };
 
   const loadData = async () => {
     const me = await fetch("/api/auth/me").then((r) => r.json());
     setUser(me.user || null);
     if (me.user) {
       fetch("/api/business/apikeys")
-        .then((r) => (r.ok ? r.json() : { keys: [], mouRequired: true }))
+        .then((r) => (r.ok ? r.json() : { keys: [], mouRequired: true, canSubmitEvents: false }))
         .then((d) => {
           setKeys(d.keys || []);
           setMouRequired(Boolean(d.mouRequired));
+          const canSubmit = Boolean(d.canSubmitEvents);
+          setCanSubmitEvents(canSubmit);
+          if (canSubmit) loadMyEvents();
         });
       fetch("/api/business/hotel")
         .then((r) => (r.ok ? r.json() : { hotels: [], joinedYear: currentYear }))
@@ -120,10 +156,15 @@ export default function BusinessDashboardPage() {
         title: evTitle,
         category: evCategory,
         startDate: evDate,
-        endDate: evDate,
+        endDate: evEndDate || evDate,
+        timeLabel: evTimeLabel || "09.00–18.00 น.",
         venueName: evVenue,
         districtSlug: evDistrict,
+        googleMapsUrl: evMapsUrl.trim() || undefined,
+        posterUrl: evPosterUrl.trim(),
         description: evDesc,
+        sourceName: evSourceName.trim() || undefined,
+        sourceUrl: evSourceUrl.trim() || undefined,
       }),
     });
     const data = await res.json();
@@ -137,11 +178,35 @@ export default function BusinessDashboardPage() {
         msg: `ตรวจพบข้อมูลคล้ายคลึงกัน (${data.similarityScore}%) ระบบส่งเข้าคิวตรวจสอบข้อมูลซ้ำให้แอดมินแล้ว`,
       });
     } else {
-      setEvFeedback({ type: "ok", msg: "เผยแพร่กิจกรรมขึ้นหน้าเว็บไซต์สำเร็จ!" });
+      setEvFeedback({
+        type: "ok",
+        msg: "บันทึกเป็นฉบับร่าง (Draft) สำเร็จ! กิจกรรมจะยังไม่แสดงต่อสาธารณะจนกว่าคุณจะกด 'เผยแพร่' ในรายการกิจกรรมของฉันด้านล่าง",
+      });
       setEvTitle("");
       setEvVenue("");
+      setEvMapsUrl("");
+      setEvPosterUrl("");
       setEvDesc("");
+      setEvSourceName("");
+      setEvSourceUrl("");
+      loadMyEvents();
     }
+  };
+
+  const toggleMyEventPublish = async (id: string, currentStatus: string) => {
+    const nextStatus = currentStatus === "PUBLISHED" ? "DRAFT" : "PUBLISHED";
+    await fetch("/api/business/events", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, status: nextStatus }),
+    });
+    loadMyEvents();
+  };
+
+  const deleteMyEvent = async (id: string) => {
+    if (!confirm("ต้องการลบกิจกรรมนี้หรือไม่?")) return;
+    await fetch(`/api/business/events?id=${id}`, { method: "DELETE" });
+    loadMyEvents();
   };
 
   useEffect(() => {
@@ -227,7 +292,7 @@ export default function BusinessDashboardPage() {
 
         <div className="grid lg:grid-cols-12 gap-6">
           {/* Left: API Key Management */}
-          <div className="lg:col-span-6 bg-white rounded-3xl border border-slate-200 p-6 space-y-5">
+          <div className={`${canSubmitEvents ? "lg:col-span-6" : "lg:col-span-12"} bg-white rounded-3xl border border-slate-200 p-6 space-y-5`}>
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
                 <Key className="w-5 h-5 text-amber-500" />
@@ -254,21 +319,39 @@ export default function BusinessDashboardPage() {
               </div>
             ) : (
               <>
-            <div className="flex gap-2">
-              <input
-                value={newKeyName}
-                onChange={(e) => setNewKeyName(e.target.value)}
-                placeholder="ตั้งชื่อ API Key เช่น Dashboard วิเคราะห์งาน"
-                className="flex-1 px-3.5 py-2 rounded-xl border border-slate-200 text-sm"
-              />
-              <button
-                type="button"
-                onClick={createApiKey}
-                className="bg-amber-400 hover:bg-amber-500 text-slate-900 font-bold px-4 py-2 rounded-xl text-sm flex items-center gap-1 shrink-0"
-              >
-                <Plus className="w-4 h-4" /> สร้าง Key
-              </button>
-            </div>
+            {(() => {
+              const activeKey = keys.find((k) => k.isActive && !k.isExpired);
+              return activeKey ? (
+                <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-700 space-y-1">
+                  <p className="font-bold text-slate-900">
+                    1 บัญชีสร้างได้ 1 Key ที่ใช้งานอยู่ (อายุ 30 วัน)
+                  </p>
+                  <p>
+                    Key ปัจจุบันเหลืออายุอีก <strong>{activeKey.daysRemaining ?? 30} วัน</strong>
+                    {activeKey.expiresAt
+                      ? ` (หมดอายุ ${new Date(activeKey.expiresAt).toLocaleDateString("th-TH")})`
+                      : ""}
+                    {" "}— หากต้องการสร้างใหม่ กรุณากด <strong>ยกเลิก Key</strong> ด้านล่างหรือรอให้หมดอายุ
+                  </p>
+                </div>
+              ) : (
+                <div className="flex gap-2">
+                  <input
+                    value={newKeyName}
+                    onChange={(e) => setNewKeyName(e.target.value)}
+                    placeholder="ตั้งชื่อ API Key เช่น Dashboard วิเคราะห์งาน"
+                    className="flex-1 px-3.5 py-2 rounded-xl border border-slate-200 text-sm"
+                  />
+                  <button
+                    type="button"
+                    onClick={createApiKey}
+                    className="bg-amber-400 hover:bg-amber-500 text-slate-900 font-bold px-4 py-2 rounded-xl text-sm flex items-center gap-1 shrink-0"
+                  >
+                    <Plus className="w-4 h-4" /> สร้าง Key
+                  </button>
+                </div>
+              );
+            })()}
 
             {revealedKey && (
               <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-1">
@@ -300,15 +383,27 @@ export default function BusinessDashboardPage() {
                         <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${k.tier === "GOVERNMENT" ? "bg-teal-100 text-teal-800" : "bg-amber-100 text-amber-800"}`}>
                           {k.tier}
                         </span>
-                        {!k.isActive && <span className="text-[10px] text-rose-600 font-semibold">(ถูกเพิกถอน)</span>}
+                        {!k.isActive ? (
+                          <span className="text-[10px] text-rose-600 font-semibold">(ยกเลิกแล้ว)</span>
+                        ) : k.isExpired ? (
+                          <span className="text-[10px] text-amber-700 font-semibold">(หมดอายุครบ 30 วัน)</span>
+                        ) : (
+                          <span className="text-[10px] text-emerald-700 font-semibold">
+                            (เหลือ {k.daysRemaining ?? 30} วัน)
+                          </span>
+                        )}
                       </div>
                       <p className="text-xs text-slate-500 font-mono mt-0.5">
                         {k.keyPrefix} · เรียกใช้แล้ว {k._count.usageLogs} ครั้ง
                       </p>
                     </div>
-                    {k.isActive && (
-                      <button type="button" onClick={() => revokeKey(k.id)} className="text-rose-500 hover:text-rose-700 p-1.5">
-                        <Trash2 className="w-4 h-4" />
+                    {k.isActive && !k.isExpired && (
+                      <button
+                        type="button"
+                        onClick={() => revokeKey(k.id)}
+                        className="inline-flex items-center gap-1 text-rose-600 hover:bg-rose-50 px-2.5 py-1.5 rounded-lg text-xs font-semibold shrink-0"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" /> ยกเลิก Key
                       </button>
                     )}
                   </div>
@@ -319,7 +414,8 @@ export default function BusinessDashboardPage() {
             )}
           </div>
 
-          {/* Right: Submit Event (with Dedup Check) */}
+          {/* Right: Submit Event (Event Organizer MOU ACTIVE / Super Admin only) */}
+          {canSubmitEvents && (
           <div className="lg:col-span-6 bg-white rounded-3xl border border-slate-200 p-6 space-y-4">
             <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
               <CalendarPlus className="w-5 h-5 text-blue-600" />
@@ -342,37 +438,194 @@ export default function BusinessDashboardPage() {
             )}
 
             <form onSubmit={submitEvent} className="space-y-3">
-              <input required value={evTitle} onChange={(e) => setEvTitle(e.target.value)} placeholder="ชื่อกิจกรรม *" className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm" />
-              <div className="grid grid-cols-2 gap-3">
-                <select value={evCategory} onChange={(e) => setEvCategory(e.target.value)} className="px-3.5 py-2 rounded-xl border border-slate-200 text-sm">
-                  <option>เทศกาล</option>
-                  <option>คอนเสิร์ต</option>
-                  <option>งานวิ่ง</option>
-                  <option>งานสัมมนา</option>
-                  <option>งานแสดงสินค้า</option>
-                  <option>ดาราศาสตร์</option>
-                  <option>วัฒนธรรม</option>
-                </select>
-                <input type="date" value={evDate} onChange={(e) => setEvDate(e.target.value)} className="px-3.5 py-2 rounded-xl border border-slate-200 text-sm" />
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">ชื่อกิจกรรม *</label>
+                <input required value={evTitle} onChange={(e) => setEvTitle(e.target.value)} placeholder="ชื่อกิจกรรม *" className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm" />
               </div>
+
               <div className="grid grid-cols-2 gap-3">
-                <input required value={evVenue} onChange={(e) => setEvVenue(e.target.value)} placeholder="สถานที่จัดงาน *" className="px-3.5 py-2 rounded-xl border border-slate-200 text-sm" />
-                <select value={evDistrict} onChange={(e) => setEvDistrict(e.target.value)} className="px-3.5 py-2 rounded-xl border border-slate-200 text-sm">
-                  <option value="mueang-khon-kaen">เมืองขอนแก่น</option>
-                  <option value="ubonratana">อุบลรัตน์</option>
-                  <option value="chum-phae">ชุมแพ</option>
-                  <option value="phu-wiang">ภูเวียง</option>
-                  <option value="ban-phai">บ้านไผ่</option>
-                  <option value="nam-phong">น้ำพอง</option>
-                </select>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">หมวดหมู่ / แท็ก</label>
+                  <select value={evCategory} onChange={(e) => setEvCategory(e.target.value)} className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white">
+                    <option value="">ไม่ใส่แท็ก</option>
+                    <option value="เทศกาล">เทศกาล</option>
+                    <option value="คอนเสิร์ต">คอนเสิร์ต</option>
+                    <option value="งานวิ่ง">งานวิ่ง</option>
+                    <option value="งานสัมมนา">งานสัมมนา</option>
+                    <option value="งานแสดงสินค้า">งานแสดงสินค้า</option>
+                    <option value="ดาราศาสตร์">ดาราศาสตร์</option>
+                    <option value="วัฒนธรรม">วัฒนธรรม</option>
+                    <option value="กีฬา">กีฬา</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">เวลาจัดงาน</label>
+                  <input value={evTimeLabel} onChange={(e) => setEvTimeLabel(e.target.value)} placeholder="09.00–18.00 น." className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm" />
+                </div>
               </div>
-              <textarea rows={2} value={evDesc} onChange={(e) => setEvDesc(e.target.value)} placeholder="รายละเอียดโดยย่อ" className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm" />
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">วันเริ่มต้น *</label>
+                  <input type="date" value={evDate} onChange={(e) => setEvDate(e.target.value)} className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm" />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">วันสิ้นสุด</label>
+                  <input type="date" value={evEndDate} onChange={(e) => setEvEndDate(e.target.value)} className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm" />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">สถานที่จัดงาน *</label>
+                  <input required value={evVenue} onChange={(e) => setEvVenue(e.target.value)} placeholder="เช่น ศูนย์ประชุมไคซ์ (KICE)" className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm" />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">อำเภอ *</label>
+                  <select value={evDistrict} onChange={(e) => setEvDistrict(e.target.value)} className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white">
+                    {allDistricts.length > 0 ? (
+                      allDistricts.map((d) => (
+                        <option key={d.slug} value={d.slug}>อ.{d.nameTh}</option>
+                      ))
+                    ) : (
+                      <option value="mueang-khon-kaen">อ.เมืองขอนแก่น</option>
+                    )}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">ลิงก์ Google Maps สถานที่จัดงาน (เพื่อปักหมุดและจับคู่โรงแรมใกล้เคียง)</label>
+                <input value={evMapsUrl} onChange={(e) => setEvMapsUrl(e.target.value)} placeholder="https://maps.app.goo.gl/..." className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs" />
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="block text-[11px] font-semibold text-slate-600">รูปโปสเตอร์กิจกรรม (วาง URL หรืออัปโหลดไฟล์)</label>
+                <div className="flex gap-2">
+                  <input value={evPosterUrl} onChange={(e) => setEvPosterUrl(e.target.value)} placeholder="https://..." className="flex-1 px-3.5 py-2 rounded-xl border border-slate-200 text-xs" />
+                  <label className="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold px-3 py-2 rounded-xl cursor-pointer shrink-0 flex items-center">
+                    อัปโหลดรูป
+                    <input
+                      type="file"
+                      className="hidden"
+                      accept="image/*"
+                      onChange={async (e) => {
+                        const f = e.target.files?.[0];
+                        if (!f) return;
+                        const fd = new FormData();
+                        fd.append("file", f);
+                        const res = await fetch("/api/upload", { method: "POST", body: fd });
+                        const d = await res.json();
+                        if (res.ok && d.fileUrl) setEvPosterUrl(d.fileUrl);
+                      }}
+                    />
+                  </label>
+                </div>
+                {evPosterUrl && (
+                  <img src={evPosterUrl} alt="poster preview" className="h-24 rounded-xl object-cover border border-slate-200" />
+                )}
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">ภาพรวมงาน / รายละเอียด</label>
+                <textarea rows={3} value={evDesc} onChange={(e) => setEvDesc(e.target.value)} placeholder="รายละเอียดกิจกรรม..." className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm" />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">ชื่อผู้จัด / แหล่งที่มา</label>
+                  <input value={evSourceName} onChange={(e) => setEvSourceName(e.target.value)} placeholder="เช่น ชื่อบริษัท / เพจผู้จัด" className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs" />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">ลิงก์รายละเอียดเพิ่มเติม / จองบัตร</label>
+                  <input value={evSourceUrl} onChange={(e) => setEvSourceUrl(e.target.value)} placeholder="https://..." className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs" />
+                </div>
+              </div>
+
               <button type="submit" className="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-2.5 rounded-xl text-sm">
-                ส่งข้อมูลกิจกรรมเข้าสู่ศูนย์กลาง
+                บันทึกเป็นฉบับร่าง (ยังไม่เผยแพร่ Public)
               </button>
             </form>
           </div>
+          )}
         </div>
+
+        {/* Organizer's Own Events (Draft & Published control) */}
+        {canSubmitEvents && (
+          <div className="bg-white rounded-3xl border border-slate-200 p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+                <CalendarPlus className="w-5 h-5 text-amber-500" />
+                กิจกรรมของฉัน ({myEvents.length}) — กด &quot;เผยแพร่&quot; เมื่อพร้อมแสดงบนหน้าเว็บ
+              </h2>
+            </div>
+            {myEvents.length === 0 ? (
+              <p className="text-xs text-slate-500 py-4 text-center">ยังไม่มีกิจกรรมที่ส่งเข้ามา</p>
+            ) : (
+              <div className="space-y-3">
+                {myEvents.map((ev) => (
+                  <div key={ev.id} className="p-4 rounded-2xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      {ev.posterUrl ? (
+                        <img src={ev.posterUrl} alt={ev.title} className="w-16 h-12 rounded-xl object-cover shrink-0 bg-slate-50" />
+                      ) : (
+                        <div className="w-16 h-12 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-center text-[10px] text-slate-400 shrink-0">
+                          ไม่มีรูป
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
+                            ev.status === "PUBLISHED"
+                              ? "bg-emerald-100 text-emerald-800"
+                              : "bg-amber-100 text-amber-800"
+                          }`}>
+                            {ev.status === "PUBLISHED" ? "เผยแพร่แล้ว (Public)" : "ฉบับร่าง (ยังไม่ Public)"}
+                          </span>
+                          {ev.category && (
+                            <span className="text-[11px] font-semibold bg-sky-50 text-sky-700 px-2 py-0.5 rounded-full">
+                              {ev.category}
+                            </span>
+                          )}
+                        </div>
+                        <p className="font-bold text-sm text-slate-900 truncate mt-1">{ev.title}</p>
+                        <p className="text-xs text-slate-500">
+                          {new Date(ev.startDate).toLocaleDateString("th-TH")} · {ev.venueName} · อ.{ev.district.nameTh}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => toggleMyEventPublish(ev.id, ev.status)}
+                        className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition ${
+                          ev.status === "PUBLISHED"
+                            ? "bg-slate-100 hover:bg-slate-200 text-slate-700"
+                            : "bg-emerald-600 hover:bg-emerald-700 text-white"
+                        }`}
+                      >
+                        {ev.status === "PUBLISHED" ? "ซ่อนเป็นฉบับร่าง" : "เผยแพร่ (Public)"}
+                      </button>
+                      <Link
+                        href={`/events/${ev.slug}`}
+                        className="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold hover:bg-slate-50"
+                      >
+                        ดูหน้างาน
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => deleteMyEvent(ev.id)}
+                        className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Partner Hotel Disclosure Panel */}
         {hotels.length > 0 && (

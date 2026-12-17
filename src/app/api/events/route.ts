@@ -3,12 +3,23 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { evaluateDuplicate } from "@/lib/dedup";
-import { getFallbackPoster } from "@/lib/importer";
+import { extractGoogleMapsInfo } from "@/lib/geo";
 
 export async function POST(req: NextRequest) {
   const user = await getCurrentUser();
   if (!user) {
     return NextResponse.json({ error: "กรุณาเข้าสู่ระบบ" }, { status: 401 });
+  }
+
+  const isSuperAdmin = user.permissions.includes("*");
+  const activeOrganizerMou = await prisma.partnerApplication.findFirst({
+    where: { userId: user.id, orgType: "ORGANIZER", status: "ACTIVE" },
+  });
+  if (!activeOrganizerMou && !isSuperAdmin) {
+    return NextResponse.json(
+      { error: "เฉพาะผู้จัดงาน (Event Organizer) ที่ผ่านการลงนาม MOU (ACTIVE) แล้วเท่านั้นจึงจะแจ้งข้อมูลกิจกรรมได้" },
+      { status: 403 }
+    );
   }
 
   try {
@@ -22,8 +33,9 @@ export async function POST(req: NextRequest) {
 
     const startDate = new Date(body.startDate);
     const endDate = new Date(body.endDate || body.startDate);
-    const lat = Number(body.lat || district.lat);
-    const lng = Number(body.lng || district.lng);
+    const gmapsInfo = body.googleMapsUrl ? await extractGoogleMapsInfo(body.googleMapsUrl) : {};
+    const lat = Number(body.lat || gmapsInfo.lat || district.lat);
+    const lng = Number(body.lng || gmapsInfo.lng || district.lng);
 
     // Run Deduplication check against existing published events
     const existing = await prisma.event.findMany({
@@ -49,7 +61,7 @@ export async function POST(req: NextRequest) {
           incomingTitle: body.title,
           incomingDataJson: JSON.stringify({
             ...body,
-            posterUrl: body.posterUrl || getFallbackPoster(body.category),
+            posterUrl: body.posterUrl || "",
             sourceName: user.fullName,
           }),
           matchedEventId: dup.matchedEventId,
@@ -75,24 +87,23 @@ export async function POST(req: NextRequest) {
         slug,
         title: body.title,
         description: body.description || body.title,
-        category: body.category || "เทศกาล",
+        category: typeof body.category === "string" ? body.category : "",
         startDate,
         endDate,
         timeLabel: body.timeLabel || "09.00–18.00 น.",
-        isFree: Boolean(body.isFree ?? true),
+        isFree: Boolean(body.isFree ?? false),
         venueName: body.venueName,
         districtId: district.id,
         lat,
         lng,
-        posterUrl: body.posterUrl || getFallbackPoster(body.category || "เทศกาล"),
+        posterUrl: body.posterUrl || "",
+        status: "DRAFT",
         primarySourceName: body.sourceName || user.fullName,
         primarySourceUrl: body.sourceUrl || null,
         createdById: user.id,
       },
     });
 
-    revalidatePath("/");
-    revalidatePath("/calendar");
     return NextResponse.json({ queuedAsDuplicate: false, event: created });
   } catch (err) {
     console.error("Create event error:", err);

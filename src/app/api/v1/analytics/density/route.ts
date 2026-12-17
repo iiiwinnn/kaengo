@@ -34,12 +34,21 @@ export async function GET(req: NextRequest) {
   ]);
 
   const THAI_MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+  const toCrowdSize = (count: number) => {
+    if (count < 1000) return { crowdSize: "SMALL", crowdSizeLabel: "ขนาดเล็ก" };
+    if (count <= 5000) return { crowdSize: "MEDIUM", crowdSizeLabel: "ขนาดกลาง" };
+    return { crowdSize: "LARGE", crowdSizeLabel: "ขนาดใหญ่" };
+  };
+
   const monthlyGuestOverview = THAI_MONTHS.map((label, idx) => {
     const m = idx + 1;
     const totalGuests = occupancyRows
       .filter((r) => r.month === m)
       .reduce((sum, r) => sum + r.guestCount, 0);
-    return { month: m, label, totalGuests };
+    const band = toCrowdSize(totalGuests);
+    return ctx.tier === "GOVERNMENT"
+      ? { month: m, label, ...band, totalGuests }
+      : { month: m, label, ...band };
   });
 
   // Group by district
@@ -55,7 +64,7 @@ export async function GET(req: NextRequest) {
     byCategory[ev.category] = (byCategory[ev.category] || 0) + 1;
   }
 
-  let conflicts: Array<{ id: string; title: string; venueName: string; district: string }> = [];
+  let conflicts: Array<{ id: string; title: string; venueName: string; district: string; category: string }> = [];
   if (checkDate) {
     const target = new Date(checkDate).getTime();
     conflicts = events
@@ -71,6 +80,7 @@ export async function GET(req: NextRequest) {
         title: ev.title,
         venueName: ev.venueName,
         district: ev.district.nameTh,
+        category: ev.category,
       }));
   }
 
@@ -88,13 +98,27 @@ export async function GET(req: NextRequest) {
             date: checkDate,
             district: checkDistrict || "all",
             overlappingCount: conflicts.length,
+            congestionLevel:
+              conflicts.length === 0
+                ? "NONE"
+                : conflicts.length <= 2
+                ? "MEDIUM"
+                : "HIGH",
             recommendation:
               conflicts.length === 0
                 ? "ช่วงเวลาเหมาะสม ไม่มีงานใหญ่ชนกัน"
                 : conflicts.length <= 2
                 ? "มีกิจกรรมร่วมวันเล็กน้อย ควรประสานงานประชาสัมพันธ์ร่วมกัน"
                 : "ความหนาแน่นสูง แนะนำพิจารณาขยับวันหรือเลือกอำเภอรอง",
-            overlappingEvents: conflicts,
+            // PRIVATE tier only receives anonymized district/category breakdown (never event names)
+            ...(ctx.tier === "GOVERNMENT"
+              ? { overlappingEvents: conflicts }
+              : {
+                  overlappingSummary: conflicts.map((c) => ({
+                    district: c.district,
+                    category: c.category || "ทั่วไป",
+                  })),
+                }),
           },
         }
       : {}),
